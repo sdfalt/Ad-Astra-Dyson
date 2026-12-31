@@ -30,6 +30,8 @@ public final class ModNetwork {
                 RecipeFillPayload::handle);
         registrar.playToServer(SlotFillPayload.TYPE, SlotFillPayload.STREAM_CODEC,
                 SlotFillPayload::handle);
+        registrar.playToServer(SetChannelPayload.TYPE, SetChannelPayload.STREAM_CODEC,
+                SetChannelPayload::handle);
     }
 
     public static void sendToServer(CustomPacketPayload payload) {

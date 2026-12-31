@@ -9,18 +9,24 @@ import com.adastra.dyson.menu.ControllerMenu;
 import com.adastra.dyson.menu.GuiLayout;
 import com.adastra.dyson.menu.PackedData;
 import com.adastra.dyson.multiblock.MultiblockType;
+import com.adastra.dyson.network.ModNetwork;
+import com.adastra.dyson.network.SetChannelPayload;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.SolarStation;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
+import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,8 +36,18 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     private static final int TEXT_WIDTH_FULL = 140;
     private static final int TEXT_WIDTH_TANKS = 86;
 
+    /** How long a submitted channel waits for the server value to echo back before the box resyncs. */
+    private static final long CHANNEL_SYNC_TIMEOUT_MS = 2000L;
+
     private final ResourceLocation texture;
     private final MultiblockType.Kind kind;
+    @Nullable
+    private EditBox channelBox;
+    @Nullable
+    private Button channelApply;
+    /** Channel sent to the server and not yet echoed back by the synced container data (-1 = none). */
+    private int pendingChannel = -1;
+    private long pendingChannelUntil;
 
     public ControllerScreen(ControllerMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
@@ -68,6 +84,77 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                     .build();
             addRenderableWidget(output);
         }
+        if (supportsChannel()) {
+            PackedData.View d = PackedData.view(menu.data());
+            GuiLayout.Rect box = GuiLayout.CONTROLLER_CHANNEL_BOX;
+            channelBox = new EditBox(font, leftPos + box.x(), topPos + box.y(), box.w(), box.h(),
+                    Component.translatable("gui.ad_astra_dyson.channel.label"));
+            channelBox.setMaxLength(4);
+            channelBox.setFilter(text -> text.isEmpty() || (text.length() <= 4
+                    && text.chars().allMatch(c -> c >= '0' && c <= '9')
+                    && Integer.parseInt(text) <= ControllerBlockEntity.CHANNEL_MAX));
+            channelBox.setValue(Integer.toString(d.get(GuiLayout.C_CHANNEL)));
+            addRenderableWidget(channelBox);
+            GuiLayout.Rect btn = GuiLayout.CONTROLLER_CHANNEL_BUTTON;
+            channelApply = Button.builder(Component.translatable("gui.ad_astra_dyson.channel.apply"), b -> applyChannel())
+                    .bounds(leftPos + btn.x(), topPos + btn.y(), btn.w(), btn.h())
+                    .tooltip(Tooltip.create(Component.translatable("gui.ad_astra_dyson.channel.tooltip")))
+                    .build();
+            addRenderableWidget(channelApply);
+        }
+    }
+
+    /** True for the two controllers that take part in cargo launches (launch pad / station receiver). */
+    private boolean supportsChannel() {
+        return kind == MultiblockType.Kind.LAUNCH_PAD || kind == MultiblockType.Kind.STATION_RECEIVER;
+    }
+
+    /** Sends the typed channel to the server (clamped to 0..1000) and remembers it for the resync. */
+    private void applyChannel() {
+        if (channelBox == null) {
+            return;
+        }
+        String text = channelBox.getValue().trim();
+        int value = text.isEmpty() ? ControllerBlockEntity.CHANNEL_MIN : Integer.parseInt(text);
+        value = Math.max(ControllerBlockEntity.CHANNEL_MIN, Math.min(ControllerBlockEntity.CHANNEL_MAX, value));
+        channelBox.setValue(Integer.toString(value));
+        channelBox.setFocused(false);
+        pendingChannel = value;
+        pendingChannelUntil = System.currentTimeMillis() + CHANNEL_SYNC_TIMEOUT_MS;
+        ModNetwork.sendToServer(new SetChannelPayload(menu.pos(), value));
+    }
+
+    /**
+     * Keeps the edit box showing the synced channel: while the player is typing nothing is touched,
+     * and after an apply the typed value is kept until the server value echoes back (or times out).
+     */
+    private void syncChannelBox(int serverChannel) {
+        if (channelBox == null) {
+            return;
+        }
+        if (pendingChannel >= 0) {
+            if (serverChannel == pendingChannel || System.currentTimeMillis() > pendingChannelUntil) {
+                pendingChannel = -1;
+            } else {
+                return;
+            }
+        }
+        if (!channelBox.isFocused()) {
+            String current = Integer.toString(serverChannel);
+            if (!channelBox.getValue().equals(current)) {
+                channelBox.setValue(current);
+            }
+        }
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (channelBox != null && channelBox.isFocused()
+                && (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
+            applyChannel();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private int textWidth() {
@@ -180,6 +267,17 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             }
             return;
         }
+        if (supportsChannel()) {
+            // The channel row (edit box + apply button) sits here; the payload/rocket details moved
+            // to the payload slot tooltip so they stay visible without crowding the row.
+            g.drawString(font, Component.translatable("gui.ad_astra_dyson.channel.label"),
+                    GuiLayout.CONTROLLER_CHANNEL_LABEL_X, GuiLayout.CONTROLLER_CHANNEL_LABEL_Y,
+                    GuiRenderHelper.COLOR_LABEL, false);
+            g.drawString(font, Component.translatable("gui.ad_astra_dyson.channel.range"),
+                    GuiLayout.CONTROLLER_CHANNEL_RANGE_X, GuiLayout.CONTROLLER_CHANNEL_RANGE_Y,
+                    GuiRenderHelper.COLOR_DIM, false);
+            return;
+        }
         switch (kind) {
             case LASER_RECEIVER, ADVANCED_LASER_RECEIVER -> g.drawString(font,
                     Component.translatable("gui.ad_astra_dyson.laser.line",
@@ -206,26 +304,6 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                     Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX1)),
                     Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX2))),
                     x, y, GuiRenderHelper.COLOR_DIM, false);
-            case STATION_RECEIVER -> g.drawString(font, Component.translatable("gui.ad_astra_dyson.payload.hint"),
-                    x, y, GuiRenderHelper.COLOR_DIM, false);
-            case LAUNCH_PAD -> {
-                int hasRocket = d.get(GuiLayout.C_AUX1);
-                if (hasRocket == 0) {
-                    g.drawString(font, Component.translatable("gui.ad_astra_dyson.launch_pad.empty"),
-                            x, y, GuiRenderHelper.COLOR_DIM, false);
-                } else {
-                    int cargo = d.get(GuiLayout.C_AUX3);
-                    Component cargoText = cargo == 0
-                            ? Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_empty")
-                            : cargo > 0
-                            ? Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_frame", cargo)
-                            : Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_sail", -cargo);
-                    g.drawString(font, Component.translatable("gui.ad_astra_dyson.launch_pad.rocket_line",
-                            cargoText, GuiRenderHelper.exact(d.get(GuiLayout.C_AUX2)),
-                            GuiRenderHelper.exact(Config.ROCKET_FUEL_CAPACITY.get())), x, y,
-                            GuiRenderHelper.COLOR_TEXT, false);
-                }
-            }
             default -> {
             }
         }
@@ -241,15 +319,76 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             case 5 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_fuel",
                     GuiRenderHelper.exact(d.get(GuiLayout.C_AUX2)), GuiRenderHelper.exact(d.get(GuiLayout.C_AUX4)));
             case 6 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_receiver");
+            case 7 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_receiver_channel",
+                    d.get(GuiLayout.C_CHANNEL));
             default -> Component.translatable("gui.ad_astra_dyson.line.idle");
         };
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (channelBox != null) {
+            PackedData.View d = PackedData.view(menu.data());
+            boolean formed = d.get(GuiLayout.C_FORMED) != 0;
+            channelBox.visible = formed;
+            channelBox.active = formed;
+            if (!formed && channelBox.isFocused()) {
+                channelBox.setFocused(false);
+            }
+            if (channelApply != null) {
+                channelApply.visible = formed;
+                channelApply.active = formed;
+            }
+            syncChannelBox(d.get(GuiLayout.C_CHANNEL));
+        }
         super.render(g, mouseX, mouseY, partialTick);
         renderBarTooltips(g, mouseX, mouseY);
         this.renderTooltip(g, mouseX, mouseY);
+    }
+
+    /** Payload slot details: launch vehicle cargo / fuel on the pad, or the payload slot hint. */
+    private List<Component> payloadSlotTooltip() {
+        PackedData.View d = PackedData.view(menu.data());
+        List<Component> lines = new ArrayList<>();
+        if (!menu.getSlot(0).getItem().isEmpty()) {
+            lines.add(menu.getSlot(0).getItem().getHoverName());
+        }
+        if (kind == MultiblockType.Kind.LAUNCH_PAD) {
+            int hasRocket = d.get(GuiLayout.C_AUX1);
+            if (hasRocket == 0) {
+                lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.empty"));
+            } else {
+                int cargo = d.get(GuiLayout.C_AUX3);
+                Component cargoText = cargo == 0
+                        ? Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_empty")
+                        : cargo > 0
+                        ? Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_frame", cargo)
+                        : Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_sail", -cargo);
+                lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.rocket_line",
+                        cargoText, GuiRenderHelper.exact(d.get(GuiLayout.C_AUX2)),
+                        GuiRenderHelper.exact(Config.ROCKET_FUEL_CAPACITY.get())));
+            }
+            lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.slot_hint"));
+        } else if (kind == MultiblockType.Kind.STATION_RECEIVER) {
+            lines.add(Component.translatable("gui.ad_astra_dyson.payload.hint"));
+        }
+        return lines;
+    }
+
+    @Override
+    protected void renderTooltip(GuiGraphics g, int mouseX, int mouseY) {
+        if (menu.hasPayloadSlot() && menu.getCarried().isEmpty()) {
+            int mx = mouseX - leftPos;
+            int my = mouseY - topPos;
+            if (GuiLayout.CONTROLLER_PAYLOAD_SLOT.isInside(mx, my)) {
+                List<Component> lines = payloadSlotTooltip();
+                if (!lines.isEmpty()) {
+                    GuiRenderHelper.tooltip(g, lines, mouseX, mouseY);
+                    return;
+                }
+            }
+        }
+        super.renderTooltip(g, mouseX, mouseY);
     }
 
     @Override

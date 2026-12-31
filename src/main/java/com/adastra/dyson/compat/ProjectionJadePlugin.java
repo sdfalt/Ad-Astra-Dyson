@@ -80,6 +80,9 @@ public final class ProjectionJadePlugin implements IWailaPlugin {
                 return;
             }
             data.putBoolean("Formed", controller.isFormed());
+            if (controller.supportsChannel()) {
+                data.putInt("Channel", controller.channel());
+            }
             ModEnergyStorage energy = controller.energy();
             data.putInt("Energy", energy.getEnergyStored());
             data.putInt("MaxEnergy", energy.getMaxEnergyStored());

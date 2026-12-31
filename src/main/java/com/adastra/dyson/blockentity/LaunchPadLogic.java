@@ -26,7 +26,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
  * input hatch (or a right-click / the GUI slot), loads payload modules delivered by the conveyor
  * through the back 3x3 orbital docking port (or module items from the item input hatch / a
  * right-click) straight into the vehicle, and once the vehicle carries cargo with enough fuel it
- * counts down and delivers the cargo to the space station receiving module.
+ * counts down and delivers the cargo to the space station receiving module on the pad's channel.
  */
 final class LaunchPadLogic implements ControllerLogic {
     /** FE consumed by the launch pad per launch. */
@@ -152,15 +152,15 @@ final class LaunchPadLogic implements ControllerLogic {
             controller.progress = 0;
             controller.maxProgress = 1;
             if (controller.energy.getEnergyStored() >= LAUNCH_COST
-                    && SpaceStationHelper.check(level, stack) == SpaceStationHelper.LaunchResult.OK) {
+                    && SpaceStationHelper.check(level, stack, controller.channel()) == SpaceStationHelper.LaunchResult.OK) {
                 int cargoCode = stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
-                if (SpaceStationHelper.launch(level, stack) == SpaceStationHelper.LaunchResult.OK) {
+                if (SpaceStationHelper.launch(level, stack, controller.channel()) == SpaceStationHelper.LaunchResult.OK) {
                     controller.energy.extractInternal(LAUNCH_COST, false);
                     controller.rocket.setStackInSlot(0, stack);
                     controller.liftTicks = ControllerBlockEntity.LIFT_ANIMATION_TICKS;
                     controller.syncToClient();
                     playLaunchEffects(controller, level);
-                    Component message = SpaceStationHelper.launchedMessage(cargoCode);
+                    Component message = SpaceStationHelper.launchedMessage(cargoCode, controller.channel());
                     for (ServerPlayer player : level.players()) {
                         if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 48.0 * 48.0) {
                             player.displayClientMessage(message, true);
@@ -173,7 +173,7 @@ final class LaunchPadLogic implements ControllerLogic {
         }
         // 5. start the countdown once the docked vehicle is loaded and everything is ready.
         if (stack.isEmpty() || controller.energy.getEnergyStored() < LAUNCH_COST
-                || SpaceStationHelper.check(level, stack) != SpaceStationHelper.LaunchResult.OK) {
+                || SpaceStationHelper.check(level, stack, controller.channel()) != SpaceStationHelper.LaunchResult.OK) {
             return;
         }
         controller.progress = 1;
@@ -258,19 +258,21 @@ final class LaunchPadLogic implements ControllerLogic {
 
     /**
      * Launch pad status shown in the GUI: 0 no vehicle, 1 ready, 2 no cargo, 3 wrong dimension,
-     * 4 space station not loaded, 5 not enough fuel, 6 no station receiving module.
+     * 4 space station not loaded, 5 not enough fuel, 6 no station receiving module,
+     * 7 no receiving module on this pad's channel.
      */
-    static int status(ServerLevel level, ItemStack stack) {
+    static int status(ServerLevel level, ItemStack stack, int channel) {
         if (stack.isEmpty()) {
             return 0;
         }
-        return switch (SpaceStationHelper.check(level, stack)) {
+        return switch (SpaceStationHelper.check(level, stack, channel)) {
             case OK -> 1;
             case NO_CARGO -> 2;
             case WRONG_DIMENSION -> 3;
             case NO_STATION -> 4;
             case NO_FUEL -> 5;
             case NO_RECEIVER -> 6;
+            case NO_RECEIVER_CHANNEL -> 7;
         };
     }
 

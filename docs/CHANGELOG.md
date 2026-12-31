@@ -226,3 +226,26 @@
 - **验证**：`./gradlew build --offline` 通过（`selfTest` 122/122）；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar`
   1,042,310 字节，sha256 `e000f851fa1fd34fa02142ec8795aed0f03669362d2396219c05f0b667f2d3b7`，
   `.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。实机观感（停放可见、装入即出现、降落回来后停在台上）待用户确认。
+
+## 新功能：货运频道（2026-12-31 23:15，实机需求）
+
+需求：主世界的运载火箭发射台与空间站上的接收模块都可以设置频道（0~1000），只有频道相同的发射台才会把货物送到对应的接收模块，
+避免多个发射平台都送到同一个接收平台。
+
+- **数据与同步**：`ControllerBlockEntity` 新增 `channel`（`CHANNEL_MIN=0` / `CHANNEL_MAX=1000`，默认 0），随 NBT（`Channel`）与
+  方块更新包保存/同步；`GuiLayout` 新增逻辑数据槽 `C_CHANNEL`（`C_DATA_COUNT` 17→18，经 `PackedData` 拆分传输）。
+- **配对规则**：`SpaceStationHelper.check/launch` 与 `ControllerBlockEntity.findStationReceiver` 增加频道参数，只匹配同频道的
+  已成型空间站接收模块；新增结果 `NO_RECEIVER_CHANNEL`（有接收模块但都不在该频道），与 `NO_RECEIVER`（一个都没有）区分；
+  发射台界面状态码新增 7「等待频道 N 的接收模块」，发射成功提示也带上频道号。
+- **界面**：发射台与空间站接收模块的控制器界面底部新增频道行（「频道」标签 + 数字输入框 + 「设定」按钮 + 「0~1000」提示），
+  输入框只接受 0~1000 的数字，点按钮或按回车提交；客户端通过新的 C2S 包 `SetChannelPayload` 发送，服务端校验距离、控制器类型后
+  限幅写入并回显「频道已设为 N」。输入框在结构未成型时隐藏（该行仍显示成型校验原因），已提交的值在服务端回显前保持显示。
+  原底部「火箭货物/燃料」与「右侧：载荷槽」提示移到悬停载荷槽的 tooltip 中（不占频道行空间，内容不变）。
+- **Jade**：控制器服务端数据增加 `Channel`，客户端提示新增「频道：N」（仅发射台与空间站接收模块显示）。
+- **文案**：中英各新增 9 个键（`gui.ad_astra_dyson.channel.*`、`launch_pad.status.no_receiver_channel`、`launch_pad.slot_hint`、
+  `message.ad_astra_dyson.channel.set`、`rocket.no_receiver_channel`、`jade.ad_astra_dyson.controller.channel`），
+  `rocket.launched` 增加频道参数；发射台/空间站接收模块的 JEI 信息页补充频道说明；语言键现各 365 个。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 122/122，语言键一致性与字面键检查通过）；带 4 前置的
+  `./gradlew runServer --offline` 冒烟 `Done (2.143s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar`
+  1,048,623 字节，sha256 `3a231077a48424cbcc2e86587729ad2eca7086070878470ec6dc68f427828a86`，`.sha256` 与测试服 `mods/`
+  已同步，README 规模行已刷新。界面输入与跨频道配对的实际观感待用户实机确认。

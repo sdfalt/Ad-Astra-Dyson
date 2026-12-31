@@ -46,7 +46,7 @@ public final class GuiLayout {
     public static final int H_FLUID = 4;
 
     // ---- controller ContainerData indices ------------------------------------------------
-    public static final int C_DATA_COUNT = 17;
+    public static final int C_DATA_COUNT = 18;
     public static final int C_ENERGY = 0;
     public static final int C_MAX_ENERGY = 1;
     public static final int C_PROGRESS = 2;
@@ -64,6 +64,8 @@ public final class GuiLayout {
     public static final int C_AUX4 = 14;
     public static final int C_AUX5 = 15;
     public static final int C_AUX6 = 16;
+    /** Cargo channel of a launch pad / station receiver (0..1000). */
+    public static final int C_CHANNEL = 17;
 
     public record Rect(int x, int y, int w, int h) {
         public boolean isInside(int mx, int my) {
@@ -159,6 +161,13 @@ public final class GuiLayout {
     public static final int CONTROLLER_LINE_ENERGY_Y = 29;
     public static final int CONTROLLER_LINE_PROGRESS_Y = 40;
     public static final int CONTROLLER_LINE_EXTRA_Y = 63;
+    /** Channel row of the launch pad / station receiver screens: label, edit box, apply button, range hint. */
+    public static final int CONTROLLER_CHANNEL_LABEL_X = 28;
+    public static final int CONTROLLER_CHANNEL_LABEL_Y = 61;
+    public static final Rect CONTROLLER_CHANNEL_BOX = new Rect(50, 59, 40, 12);
+    public static final Rect CONTROLLER_CHANNEL_BUTTON = new Rect(92, 59, 28, 12);
+    public static final int CONTROLLER_CHANNEL_RANGE_X = 124;
+    public static final int CONTROLLER_CHANNEL_RANGE_Y = 61;
 
     private GuiLayout() {
     }

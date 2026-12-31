@@ -70,6 +70,9 @@ public final class JadeControllerCompat {
             tooltip.add(Component.translatable(formed
                     ? "jade.ad_astra_dyson.controller.formed"
                     : "jade.ad_astra_dyson.controller.unformed"));
+            if (data.contains("Channel")) {
+                tooltip.add(Component.translatable("jade.ad_astra_dyson.controller.channel", data.getInt("Channel")));
+            }
             if (!formed && data.contains("Reason") && accessor.getLevel() != null) {
                 RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, accessor.getLevel().registryAccess());
                 var parsed = net.minecraft.network.chat.ComponentSerialization.CODEC.parse(ops, data.get("Reason"));

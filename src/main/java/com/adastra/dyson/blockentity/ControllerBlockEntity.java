@@ -103,6 +103,9 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
             ARRIVAL_DESCENT_TICKS + ARRIVAL_LANDED_TICKS + ARRIVAL_ASCENT_TICKS;
     /** Height above the pad where the arriving rocket starts its descent. */
     public static final double ARRIVAL_START_HEIGHT = 60.0;
+    /** Inclusive range of the cargo channel shared by launch pads and station receivers. */
+    public static final int CHANNEL_MIN = 0;
+    public static final int CHANNEL_MAX = 1000;
     private static final int LAUNCH_ENERGY = 2_000;
 
     private final MultiblockType type;
@@ -183,6 +186,11 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     private int turntableInput = 2;
     private int turntableOutput = 0;
     private int turntableAngle;
+    /**
+     * Cargo channel (0..{@link #CHANNEL_MAX}) of a launch pad / station receiver. A launch pad only
+     * delivers to a station receiver on the same channel, so several pads and receivers can coexist.
+     */
+    private int channel = CHANNEL_MIN;
 
     public ControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CONTROLLER.get(), pos, state);
@@ -259,6 +267,29 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     /** Current turntable rotation in degrees clockwise relative to the controller facing (0/90/180/270). */
     public int turntableAngle() {
         return turntableAngle;
+    }
+
+    /** True for the two controller kinds that take part in cargo launches: launch pad and station receiver. */
+    public boolean supportsChannel() {
+        return type.kind == MultiblockType.Kind.LAUNCH_PAD
+                || type.kind == MultiblockType.Kind.STATION_RECEIVER;
+    }
+
+    /** Cargo channel of this launch pad / station receiver (0..{@link #CHANNEL_MAX}). */
+    public int channel() {
+        return channel;
+    }
+
+    /** Sets the cargo channel, clamped to 0..{@link #CHANNEL_MAX}; returns true when it changed. */
+    public boolean setChannel(int value) {
+        int clamped = Math.max(CHANNEL_MIN, Math.min(CHANNEL_MAX, value));
+        if (!supportsChannel() || clamped == channel) {
+            return false;
+        }
+        channel = clamped;
+        setChanged();
+        syncToClient();
+        return true;
     }
 
     /** Side the payload enters the turntable from, relative to the controller facing (0 = front/facing direction, 1 = right, 2 = back/controller side, 3 = left). */
@@ -452,16 +483,31 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         }
     }
 
-    /** First formed space station receiver in the given level, or null when none is built. */
+    /**
+     * First formed space station receiver in the given level listening on {@code channel}, or null
+     * when none is built on that channel.
+     */
     @Nullable
-    public static ControllerBlockEntity findStationReceiver(ServerLevel station) {
+    public static ControllerBlockEntity findStationReceiver(ServerLevel station, int channel) {
         for (ControllerBlockEntity candidate : ControllerIndex.of(station).stationReceivers(station.dimension())) {
             if (candidate != null && !candidate.isRemoved() && candidate.isFormed()
-                    && candidate.type.kind == MultiblockType.Kind.STATION_RECEIVER && candidate.level == station) {
+                    && candidate.type.kind == MultiblockType.Kind.STATION_RECEIVER
+                    && candidate.level == station && candidate.channel == channel) {
                 return candidate;
             }
         }
         return null;
+    }
+
+    /** True when the given level has at least one formed space station receiver on any channel. */
+    public static boolean hasStationReceiver(ServerLevel station) {
+        for (ControllerBlockEntity candidate : ControllerIndex.of(station).stationReceivers(station.dimension())) {
+            if (candidate != null && !candidate.isRemoved() && candidate.isFormed()
+                    && candidate.type.kind == MultiblockType.Kind.STATION_RECEIVER && candidate.level == station) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Queues payload modules delivered by a cargo launch vehicle; the station receiver emits them onto the belt. */
@@ -682,10 +728,12 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         tag.putInt("TurntableAngle", turntableAngle);
         tag.putInt("TurntableInput", turntableInput);
         tag.putInt("TurntableOutput", turntableOutput);
+        tag.putInt("Channel", channel);
         tag.putBoolean("Formed", formed);
         tag.putInt("LiftTicks", liftTicks);
         tag.putInt("ArrivalTicks", arrivalTicks);
         tag.putBoolean("HasRocket", !rocket.getStackInSlot(0).isEmpty());
+        tag.putInt("Channel", channel);
         return tag;
     }
 
@@ -984,6 +1032,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                     case GuiLayout.C_AUX4 -> aux(4);
                     case GuiLayout.C_AUX5 -> aux(5);
                     case GuiLayout.C_AUX6 -> aux(6);
+                    case GuiLayout.C_CHANNEL -> channel;
                     default -> 0;
                 };
             }
@@ -1042,7 +1091,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                 case 2 -> stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_FUEL.get(), 0);
                 case 3 -> cargo;
                 case 4 -> cargo == 0 ? 0 : SpaceStationHelper.cargoFuelCost(cargo);
-                case 5 -> LaunchPadLogic.status(serverLevel, stack);
+                case 5 -> LaunchPadLogic.status(serverLevel, stack, channel);
                 default -> 0;
             };
         }
@@ -1079,6 +1128,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         tag.putInt("TurntableAngle", turntableAngle);
         tag.putInt("TurntableInput", turntableInput);
         tag.putInt("TurntableOutput", turntableOutput);
+        tag.putInt("Channel", channel);
         if (!payload.getStackInSlot(0).isEmpty()) {
             tag.put("Payload", payload.getStackInSlot(0).save(registries));
         }
@@ -1130,6 +1180,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
             turntableOutput = (turntableAngle / 90) % 4;
         }
         turntableInput = tag.contains("TurntableInput") ? Math.floorMod(tag.getInt("TurntableInput"), 4) : 2;
+        channel = Math.max(CHANNEL_MIN, Math.min(CHANNEL_MAX, tag.getInt("Channel")));
         checkCooldown = 0;
         if (tag.contains("Payload")) {
             payload.setStackInSlot(0, ItemStack.parseOptional(registries, tag.getCompound("Payload")));
