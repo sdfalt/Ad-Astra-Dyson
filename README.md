@@ -284,7 +284,8 @@ M0 骨架记录保留在 [docs/M0_REPORT.md](docs/M0_REPORT.md)。
     默认仍为 `E:/workspace/m2seed`，目录不存在时不重定向；`gradle.properties` 移除写死的
     `org.gradle.java.home=D:\java1`，改由 `JAVA_HOME` 提供 JDK 21。
 - **验证**：`./gradlew selfTest --offline` 65/65 通过；`./gradlew build --offline` 通过（含 selfTest，
-  jar 1,003,928 字节）；带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.634s)!`、无 ERROR/异常。
+  jar 1,003,928 字节，新 sha256 `b612a60aafce6cf75c9e32d22cde0152490ec1f5c0dc863c44164c7afa4c7077`，
+  `dist/` 与测试服 `mods/` 已同步）；带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.634s)!`、无 ERROR/异常。
   服务端启动已加载新的逻辑类与网络注册；实机玩法回归（机器/控制器工艺、转台路由、跨维度强加载、JEI/EMI 页面）仍待玩家确认。
 
 ## 构建
