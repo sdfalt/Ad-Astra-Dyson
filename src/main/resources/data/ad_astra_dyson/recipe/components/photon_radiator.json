@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": {
+      "item": "ad_astra_dyson:cryotheum_radiator"
+    },
+    "A": {
+      "item": "ad_astra_dyson:photon_alloy_ingot"
+    },
+    "C": {
+      "item": "ad_astra_dyson:cryotheum"
+    }
+  },
+  "pattern": [
+    "RAR",
+    "ACA",
+    "RAR"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:photon_radiator",
+    "count": 1
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "campusdeco:block/diagonal_steps_tile_mirrored"
+    },
+    "facing=south": {
+      "model": "campusdeco:block/diagonal_steps_tile_mirrored",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "campusdeco:block/diagonal_steps_tile_mirrored",
+      "y": 180
+    },
+    "facing=north": {
+      "model": "campusdeco:block/diagonal_steps_tile_mirrored",
+      "y": 270
+    }
+  }
+}

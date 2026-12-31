@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "F": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "I": {
+      "tag": "c:rods/steel"
+    }
+  },
+  "pattern": [
+    " A ",
+    "IFI"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:lightweight_sail_frame",
+    "count": 1
+  }
+}

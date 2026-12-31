@@ -1,0 +1,10 @@
+{
+  "type": "ad_astra_dyson:crushing",
+  "ingredient": {
+    "item": "ad_astra_dyson:tin_ingot"
+  },
+  "result": {
+    "id": "ad_astra_dyson:tin_powder",
+    "count": 1
+  }
+}

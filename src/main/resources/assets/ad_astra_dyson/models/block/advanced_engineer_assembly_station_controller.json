@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "ad_astra_dyson:block/advanced_engineer_assembly_station_controller"
+  }
+}

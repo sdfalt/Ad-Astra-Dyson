@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "ad_astra_dyson:rocket_assembly_base"
+    },
+    "E": {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    "G": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "K": {
+      "item": "ad_astra_dyson:rocket_control_core_assembly_station"
+    },
+    "S": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "W": {
+      "item": "ad_astra_dyson:assembly_robotic_arm"
+    }
+  },
+  "pattern": [
+    "WEW",
+    "GKG",
+    "SBS"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:advanced_engineer_assembly_station_controller",
+    "count": 1
+  }
+}

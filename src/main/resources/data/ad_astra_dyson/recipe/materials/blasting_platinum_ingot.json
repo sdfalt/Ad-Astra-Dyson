@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "ingredient": {
+    "item": "ad_astra_dyson:platinum_ore"
+  },
+  "result": {
+    "id": "ad_astra_dyson:platinum_ingot"
+  },
+  "experience": 0.7,
+  "cookingtime": 100
+}

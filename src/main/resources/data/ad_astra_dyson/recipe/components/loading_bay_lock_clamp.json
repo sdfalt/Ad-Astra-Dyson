@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "I": {
+      "tag": "c:ingots/steel"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "pattern": [
+    "IAI",
+    "HR "
+  ],
+  "result": {
+    "id": "ad_astra_dyson:loading_bay_lock_clamp",
+    "count": 1
+  }
+}

@@ -1,0 +1,336 @@
+package com.adastra.dyson.client;
+
+import com.adastra.dyson.AdAstraDyson;
+import com.adastra.dyson.Config;
+import com.adastra.dyson.blockentity.ControllerBlockEntity;
+import com.adastra.dyson.compat.IntegrationContent;
+import com.adastra.dyson.compat.jei.JeiCompat;
+import com.adastra.dyson.menu.ControllerMenu;
+import com.adastra.dyson.menu.GuiLayout;
+import com.adastra.dyson.menu.PackedData;
+import com.adastra.dyson.multiblock.MultiblockType;
+import com.adastra.dyson.registry.ModFluids;
+import com.adastra.dyson.world.DysonRingData;
+import com.adastra.dyson.world.SolarStation;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Inventory;
+import net.neoforged.fml.ModList;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Status screen for the ten multiblock controllers. */
+public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
+    private static final int TEXT_WIDTH_FULL = 140;
+    private static final int TEXT_WIDTH_TANKS = 86;
+
+    private final ResourceLocation texture;
+    private final MultiblockType.Kind kind;
+
+    public ControllerScreen(ControllerMenu menu, Inventory inv, Component title) {
+        super(menu, inv, title);
+        this.imageWidth = GuiLayout.PANEL_W;
+        this.imageHeight = GuiLayout.PANEL_H;
+        this.inventoryLabelY = this.imageHeight - 94;
+        this.kind = menu.type().kind;
+        String suffix = kind == MultiblockType.Kind.FUEL_TOWER ? "_fuel_tower"
+                : menu.hasPayloadSlot() ? "_payload" : "";
+        this.texture = AdAstraDyson.id("textures/gui/controller" + suffix + ".png");
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        if (kind == MultiblockType.Kind.TURNTABLE) {
+            Component hint = Component.translatable("gui.ad_astra_dyson.turntable.hint");
+            Button input = Button.builder(Component.translatable("gui.ad_astra_dyson.turntable.input_button"), b -> {
+                        if (minecraft != null && minecraft.gameMode != null) {
+                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ControllerMenu.BUTTON_CYCLE_INPUT);
+                        }
+                    })
+                    .bounds(leftPos + 26, topPos + 60, 69, 16)
+                    .tooltip(Tooltip.create(hint))
+                    .build();
+            addRenderableWidget(input);
+            Button output = Button.builder(Component.translatable("gui.ad_astra_dyson.turntable.output_button"), b -> {
+                        if (minecraft != null && minecraft.gameMode != null) {
+                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ControllerMenu.BUTTON_CYCLE_OUTPUT);
+                        }
+                    })
+                    .bounds(leftPos + 99, topPos + 60, 69, 16)
+                    .tooltip(Tooltip.create(hint))
+                    .build();
+            addRenderableWidget(output);
+        }
+    }
+
+    private int textWidth() {
+        return kind == MultiblockType.Kind.FUEL_TOWER ? TEXT_WIDTH_TANKS : TEXT_WIDTH_FULL;
+    }
+
+    private static int fuelFluidId(ModFluids.Entry entry) {
+        return BuiltInRegistries.FLUID.getId(entry.source());
+    }
+
+    @Override
+    protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+        g.blit(texture, leftPos, topPos, 0, 0, imageWidth, imageHeight);
+        PackedData.View d = PackedData.view(menu.data());
+        GuiLayout.Rect energy = GuiLayout.CONTROLLER_ENERGY;
+        GuiRenderHelper.drawEnergy(g, leftPos + energy.x(), topPos + energy.y(), energy.w(), energy.h(),
+                d.get(GuiLayout.C_ENERGY), d.get(GuiLayout.C_MAX_ENERGY));
+        GuiLayout.Rect progress = GuiLayout.CONTROLLER_PROGRESS;
+        if (kind == MultiblockType.Kind.TURNTABLE) {
+            // The turntable has no crafting progress; show the current output-side rotation instead.
+            GuiRenderHelper.drawProgress(g, leftPos + progress.x(), topPos + progress.y(), progress.w(), progress.h(),
+                    d.get(GuiLayout.C_AUX3), 360);
+        } else {
+            if (kind == MultiblockType.Kind.LAUNCH_MATRIX) {
+                // The launch matrix has no crafting progress; reuse the bar for its rocket fuel buffer.
+                GuiRenderHelper.drawBar(g, leftPos + progress.x(), topPos + progress.y(), progress.w(), progress.h(),
+                        d.get(GuiLayout.C_TANK3), d.get(GuiLayout.C_TANK3_CAP), 0xFFC25A16, 0xFFFFC070);
+            } else {
+                GuiRenderHelper.drawProgress(g, leftPos + progress.x(), topPos + progress.y(), progress.w(), progress.h(),
+                        d.get(GuiLayout.C_PROGRESS), d.get(GuiLayout.C_MAX_PROGRESS));
+            }
+        }
+        if (kind == MultiblockType.Kind.FUEL_TOWER) {
+            GuiLayout.Rect[] tanks = GuiLayout.CONTROLLER_FUEL_TANKS;
+            GuiRenderHelper.drawFluid(g, leftPos + tanks[0].x(), topPos + tanks[0].y(), tanks[0].w(), tanks[0].h(),
+                    fuelFluidId(ModFluids.LIQUID_HYDROGEN), d.get(GuiLayout.C_TANK1), d.get(GuiLayout.C_TANK1_CAP));
+            GuiRenderHelper.drawFluid(g, leftPos + tanks[1].x(), topPos + tanks[1].y(), tanks[1].w(), tanks[1].h(),
+                    fuelFluidId(ModFluids.LIQUID_OXYGEN), d.get(GuiLayout.C_TANK2), d.get(GuiLayout.C_TANK2_CAP));
+            GuiRenderHelper.drawFluid(g, leftPos + tanks[2].x(), topPos + tanks[2].y(), tanks[2].w(), tanks[2].h(),
+                    fuelFluidId(ModFluids.ROCKET_FUEL), d.get(GuiLayout.C_TANK3), d.get(GuiLayout.C_TANK3_CAP));
+        }
+    }
+
+    @Override
+    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+        g.drawString(font, title, titleLabelX, titleLabelY, GuiRenderHelper.COLOR_TITLE, false);
+        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GuiRenderHelper.COLOR_LABEL, false);
+
+        PackedData.View d = PackedData.view(menu.data());
+        int x = GuiLayout.CONTROLLER_TEXT_X;
+        int width = textWidth();
+        boolean formed = d.get(GuiLayout.C_FORMED) != 0;
+
+        g.drawString(font, Component.translatable(formed ? "gui.ad_astra_dyson.status.formed"
+                        : "gui.ad_astra_dyson.status.unformed"), x, GuiLayout.CONTROLLER_LINE_STATUS_Y,
+                formed ? GuiRenderHelper.COLOR_GOOD : GuiRenderHelper.COLOR_BAD, false);
+
+        g.drawString(font, Component.translatable("gui.ad_astra_dyson.line.energy",
+                        GuiRenderHelper.shortNumber(d.get(GuiLayout.C_ENERGY)),
+                        GuiRenderHelper.shortNumber(d.get(GuiLayout.C_MAX_ENERGY))),
+                x, GuiLayout.CONTROLLER_LINE_ENERGY_Y, GuiRenderHelper.COLOR_TEXT, false);
+
+        if (kind == MultiblockType.Kind.LAUNCH_MATRIX) {
+            Component fuelLine = Config.RING_FRAME_LAUNCH_FUEL.get() <= 0
+                    ? Component.translatable("gui.ad_astra_dyson.launch.fuel_disabled")
+                    : Component.translatable("gui.ad_astra_dyson.launch.fuel_line",
+                    GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3)), GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3_CAP)));
+            g.drawString(font, fuelLine, x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y, GuiRenderHelper.COLOR_TEXT, false);
+        } else if (kind == MultiblockType.Kind.LAUNCH_PAD) {
+            int maxProgress = d.get(GuiLayout.C_MAX_PROGRESS);
+            if (maxProgress > 1) {
+                g.drawString(font, Component.translatable("gui.ad_astra_dyson.launch_pad.countdown",
+                        d.get(GuiLayout.C_PROGRESS), maxProgress), x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
+                        GuiRenderHelper.COLOR_TEXT, false);
+            } else {
+                int status = d.get(GuiLayout.C_AUX5);
+                int color = status == 1 ? GuiRenderHelper.COLOR_GOOD
+                        : (status == 0 || status == 2 ? GuiRenderHelper.COLOR_DIM : GuiRenderHelper.COLOR_WARN);
+                g.drawString(font, launchPadStatusLine(status, d), x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
+                        color, false);
+            }
+        } else if (kind == MultiblockType.Kind.LASER_RECEIVER || kind == MultiblockType.Kind.ADVANCED_LASER_RECEIVER) {
+            int efficiency = d.get(GuiLayout.C_AUX1);
+            if (efficiency <= 0) {
+                g.drawString(font, Component.translatable("gui.ad_astra_dyson.line.idle"), x,
+                        GuiLayout.CONTROLLER_LINE_PROGRESS_Y, GuiRenderHelper.COLOR_DIM, false);
+            } else {
+                // Multiply in long: 200,000,000 * 100 overflows int and would show a negative rate.
+                long capByEfficiency = (long) ControllerBlockEntity.receiverMaxOutput(kind) * efficiency / 100L;
+                int rate = (int) Math.min(capByEfficiency, d.get(GuiLayout.C_AUX2));
+                g.drawString(font, Component.translatable("gui.ad_astra_dyson.laser.generating",
+                        GuiRenderHelper.exact(rate)), x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
+                        GuiRenderHelper.COLOR_GOOD, false);
+            }
+        } else if (kind != MultiblockType.Kind.TURNTABLE) {
+            int maxProgress = d.get(GuiLayout.C_MAX_PROGRESS);
+            Component progressLine = maxProgress > 1
+                    ? Component.translatable("gui.ad_astra_dyson.line.progress", d.get(GuiLayout.C_PROGRESS), maxProgress)
+                    : Component.translatable("gui.ad_astra_dyson.line.idle");
+            g.drawString(font, progressLine, x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
+                    maxProgress > 1 ? GuiRenderHelper.COLOR_TEXT : GuiRenderHelper.COLOR_DIM, false);
+        }
+
+        int y = kind == MultiblockType.Kind.TURNTABLE ? 41 : GuiLayout.CONTROLLER_LINE_EXTRA_Y;
+        Component reason = ClientPayloadHandler.controllerStatus(menu.pos());
+        if (!formed && kind != MultiblockType.Kind.TURNTABLE) {
+            if (!reason.getString().isEmpty()) {
+                g.drawString(font, font.plainSubstrByWidth(reason.getString(), width), x, y,
+                        GuiRenderHelper.COLOR_WARN, false);
+            }
+            return;
+        }
+        switch (kind) {
+            case LASER_RECEIVER, ADVANCED_LASER_RECEIVER -> g.drawString(font,
+                    Component.translatable("gui.ad_astra_dyson.laser.line",
+                            d.get(GuiLayout.C_AUX1), d.get(GuiLayout.C_AUX2)), x, y, GuiRenderHelper.COLOR_GOOD, false);
+            case LAUNCH_MATRIX -> {
+                if (minecraft != null && minecraft.level != null && !SolarStation.isSolarStation(minecraft.level)) {
+                    // The launch matrix only fires at the sun from the solar station dimension.
+                    g.drawString(font, Component.translatable("gui.ad_astra_dyson.launch_matrix.wrong_dimension"),
+                            x, y, GuiRenderHelper.COLOR_WARN, false);
+                    break;
+                }
+                int ring = d.get(GuiLayout.C_AUX1);
+                Component line = ring >= DysonRingData.STAGES
+                        ? Component.translatable("gui.ad_astra_dyson.ring.complete", d.get(GuiLayout.C_AUX6))
+                        : Component.translatable("gui.ad_astra_dyson.ring.line", ring + 1, DysonRingData.STAGES,
+                        d.get(GuiLayout.C_AUX2), d.get(GuiLayout.C_AUX3),
+                        d.get(GuiLayout.C_AUX4), d.get(GuiLayout.C_AUX5));
+                g.drawString(font, line, x, y, ring >= DysonRingData.STAGES
+                        ? GuiRenderHelper.COLOR_GOOD : GuiRenderHelper.COLOR_TEXT, false);
+            }
+            case FUEL_TOWER -> g.drawString(font, Component.translatable("gui.ad_astra_dyson.fuel_tower.hint"),
+                    x, y, GuiRenderHelper.COLOR_DIM, false);
+            case TURNTABLE -> g.drawString(font, Component.translatable("gui.ad_astra_dyson.turntable.line",
+                    Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX1)),
+                    Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX2))),
+                    x, y, GuiRenderHelper.COLOR_DIM, false);
+            case STATION_RECEIVER -> g.drawString(font, Component.translatable("gui.ad_astra_dyson.payload.hint"),
+                    x, y, GuiRenderHelper.COLOR_DIM, false);
+            case LAUNCH_PAD -> {
+                int hasRocket = d.get(GuiLayout.C_AUX1);
+                if (hasRocket == 0) {
+                    g.drawString(font, Component.translatable("gui.ad_astra_dyson.launch_pad.empty"),
+                            x, y, GuiRenderHelper.COLOR_DIM, false);
+                } else {
+                    int cargo = d.get(GuiLayout.C_AUX3);
+                    Component cargoText = cargo == 0
+                            ? Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_empty")
+                            : cargo > 0
+                            ? Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_frame", cargo)
+                            : Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_sail", -cargo);
+                    g.drawString(font, Component.translatable("gui.ad_astra_dyson.launch_pad.rocket_line",
+                            cargoText, GuiRenderHelper.exact(d.get(GuiLayout.C_AUX2)),
+                            GuiRenderHelper.exact(Config.ROCKET_FUEL_CAPACITY.get())), x, y,
+                            GuiRenderHelper.COLOR_TEXT, false);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** Status line of the launch pad GUI when no countdown is running. */
+    private static Component launchPadStatusLine(int status, PackedData.View d) {
+        return switch (status) {
+            case 1 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.ready");
+            case 2 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_cargo");
+            case 3 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.wrong_dimension");
+            case 4 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_station");
+            case 5 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_fuel",
+                    GuiRenderHelper.exact(d.get(GuiLayout.C_AUX2)), GuiRenderHelper.exact(d.get(GuiLayout.C_AUX4)));
+            case 6 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_receiver");
+            default -> Component.translatable("gui.ad_astra_dyson.line.idle");
+        };
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        renderBarTooltips(g, mouseX, mouseY);
+        this.renderTooltip(g, mouseX, mouseY);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && minecraft != null && !IntegrationContent.structureProcesses(menu.type()).isEmpty()) {
+            GuiLayout.Rect progress = GuiLayout.CONTROLLER_PROGRESS;
+            int mx = (int) Math.floor(mouseX - leftPos);
+            int my = (int) Math.floor(mouseY - topPos);
+            if (mx >= progress.x() && mx < progress.x() + progress.w()
+                    && my >= progress.y() - 2 && my < progress.y() + progress.h() + 2) {
+                // Jump straight to JEI's recipe screen for this structure's recipes.
+                if (ModList.get().isLoaded("jei") && JeiCompat.openStructureRecipes(menu.type())) {
+                    return true;
+                }
+                return false;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private void renderBarTooltips(GuiGraphics g, int mouseX, int mouseY) {
+        if (!menu.getCarried().isEmpty()) {
+            return;
+        }
+        int mx = mouseX - leftPos;
+        int my = mouseY - topPos;
+        PackedData.View d = PackedData.view(menu.data());
+        GuiLayout.Rect energy = GuiLayout.CONTROLLER_ENERGY;
+        if (energy.isInside(mx, my)) {
+            GuiRenderHelper.tooltip(g, List.of(Component.translatable("gui.ad_astra_dyson.tooltip.energy",
+                    GuiRenderHelper.exact(d.get(GuiLayout.C_ENERGY)),
+                    GuiRenderHelper.exact(d.get(GuiLayout.C_MAX_ENERGY)))), mouseX, mouseY);
+            return;
+        }
+        GuiLayout.Rect progress = GuiLayout.CONTROLLER_PROGRESS;
+        if (progress.isInside(mx, my)) {
+            if (kind == MultiblockType.Kind.LAUNCH_MATRIX) {
+                GuiRenderHelper.tooltip(g, List.of(Component.translatable("gui.ad_astra_dyson.tooltip.fluid",
+                        GuiRenderHelper.fluidName(fuelFluidId(ModFluids.ROCKET_FUEL)),
+                        GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3)),
+                        GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3_CAP)))), mouseX, mouseY);
+                return;
+            }
+            if (kind == MultiblockType.Kind.LAUNCH_PAD) {
+                int maxProgress = d.get(GuiLayout.C_MAX_PROGRESS);
+                if (maxProgress > 1) {
+                    GuiRenderHelper.tooltip(g, List.of(Component.translatable("gui.ad_astra_dyson.launch_pad.countdown",
+                            d.get(GuiLayout.C_PROGRESS), maxProgress)), mouseX, mouseY);
+                }
+                return;
+            }
+            List<Component> lines = new ArrayList<>(GuiRenderHelper.progressLines(
+                    d.get(GuiLayout.C_PROGRESS), d.get(GuiLayout.C_MAX_PROGRESS)));
+            if (!IntegrationContent.structureProcesses(menu.type()).isEmpty() && ModList.get().isLoaded("jei")) {
+                lines.add(Component.translatable("gui.ad_astra_dyson.structure_recipes.hint"));
+            }
+            GuiRenderHelper.tooltip(g, lines, mouseX, mouseY);
+            return;
+        }
+        if (kind == MultiblockType.Kind.FUEL_TOWER) {
+            GuiLayout.Rect[] tanks = GuiLayout.CONTROLLER_FUEL_TANKS;
+            ModFluids.Entry[] entries = {ModFluids.LIQUID_HYDROGEN, ModFluids.LIQUID_OXYGEN, ModFluids.ROCKET_FUEL};
+            for (int i = 0; i < tanks.length; i++) {
+                if (tanks[i].isInside(mx, my)) {
+                    int amount = d.get(i == 0 ? GuiLayout.C_TANK1 : i == 1 ? GuiLayout.C_TANK2 : GuiLayout.C_TANK3);
+                    int cap = d.get(i == 0 ? GuiLayout.C_TANK1_CAP : i == 1 ? GuiLayout.C_TANK2_CAP : GuiLayout.C_TANK3_CAP);
+                    GuiRenderHelper.tooltip(g, List.of(Component.translatable("gui.ad_astra_dyson.tooltip.fluid",
+                            GuiRenderHelper.fluidName(fuelFluidId(entries[i])),
+                            GuiRenderHelper.exact(amount), GuiRenderHelper.exact(cap))), mouseX, mouseY);
+                    return;
+                }
+            }
+        }
+        // Hovering the status block while unformed shows the complete validation reason.
+        if (d.get(GuiLayout.C_FORMED) == 0) {
+            Component reason = ClientPayloadHandler.controllerStatus(menu.pos());
+            if (!reason.getString().isEmpty() && mx >= GuiLayout.CONTROLLER_TEXT_X
+                    && mx < GuiLayout.CONTROLLER_TEXT_X + textWidth()
+                    && my >= GuiLayout.CONTROLLER_LINE_STATUS_Y && my < GuiLayout.CONTROLLER_LINE_STATUS_Y + 9) {
+                g.renderTooltip(font, font.split(reason, 180), mouseX, mouseY);
+            }
+        }
+    }
+}

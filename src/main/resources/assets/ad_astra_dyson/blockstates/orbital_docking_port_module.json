@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ad_astra_dyson:block/orbital_docking_port_module"
+    }
+  }
+}

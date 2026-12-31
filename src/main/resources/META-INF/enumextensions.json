@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "AD_ASTRA_DYSON_CARRY_VEHICLE",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "com/adastra/dyson/client/LaunchVehicleArmPose",
+        "field": "CARRY_VEHICLE"
+      }
+    }
+  ]
+}

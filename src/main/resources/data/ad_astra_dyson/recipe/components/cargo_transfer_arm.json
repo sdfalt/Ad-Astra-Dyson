@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "ad_astra_dyson:loading_bay_lock_clamp"
+    },
+    "F": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "I": {
+      "tag": "c:rods/steel"
+    }
+  },
+  "pattern": [
+    " F ",
+    "ICI",
+    " H "
+  ],
+  "result": {
+    "id": "ad_astra_dyson:cargo_transfer_arm",
+    "count": 1
+  }
+}

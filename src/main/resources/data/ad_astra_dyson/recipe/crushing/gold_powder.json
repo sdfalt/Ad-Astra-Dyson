@@ -1,0 +1,10 @@
+{
+  "type": "ad_astra_dyson:crushing",
+  "ingredient": {
+    "item": "minecraft:gold_ingot"
+  },
+  "result": {
+    "id": "ad_astra_dyson:gold_powder",
+    "count": 1
+  }
+}

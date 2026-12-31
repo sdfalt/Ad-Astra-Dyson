@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "S": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    }
+  },
+  "pattern": [
+    "SHS",
+    "GRG",
+    "SHS"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:item_output_hatch",
+    "count": 2
+  }
+}

@@ -1,0 +1,82 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+group = mod_group_id
+version = mod_version
+
+base {
+    archivesName = mod_id
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+neoForge {
+    enable {
+        version = project.neo_version
+        disableRecompilation = true
+    }
+
+    mods {
+        ad_astra_dyson {
+            sourceSet sourceSets.main
+        }
+    }
+
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('run/client')
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            gameDirectory = project.file('run/server')
+        }
+    }
+}
+
+repositories {
+    maven {
+        name = 'localSeed'
+        url = uri('file:///E:/workspace/m2seed')
+    }
+    mavenCentral()
+}
+
+// The local NeoForge seed has newer annotation libraries than the versions
+// requested by Guava. These are compile-time annotations only; align them so
+// the seed can build without reaching the unreachable NeoForged Maven host.
+configurations.configureEach {
+    resolutionStrategy {
+        force 'org.checkerframework:checker-qual:3.33.0'
+        force 'com.google.errorprone:error_prone_annotations:2.18.0'
+        force 'com.google.j2objc:j2objc-annotations:2.8'
+    }
+}
+
+// Optional Jade / JEI / EMI integrations: compile against bundled API jars, none required at runtime.
+dependencies {
+    compileOnly files('libs/jade-1.21.1-neoforge-15.10.6.jar')
+    compileOnly files('libs/jei-1.21.1-neoforge-19.71.0.475.jar')
+    compileOnly files('libs/emi-1.1.24+1.21.1+neoforge.jar')
+}
+
+// maven.neoforged.net is unreachable from this machine. Redirect the
+// repository added by ModDevGradle to the complete local NeoForge mirror.
+allprojects {
+    repositories.all { repo ->
+        if (repo instanceof MavenArtifactRepository
+                && repo.url.toString().contains('maven.neoforged.net')) {
+            repo.url = uri('file:///E:/workspace/m2seed')
+        }
+    }
+}

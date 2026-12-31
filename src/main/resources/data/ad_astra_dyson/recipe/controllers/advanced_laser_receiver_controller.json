@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:photon_alloy_block"
+    },
+    "L": {
+      "item": "ad_astra_dyson:advanced_laser_lens"
+    },
+    "R": {
+      "item": "ad_astra_dyson:photon_radiator"
+    },
+    "P": {
+      "item": "ad_astra_dyson:advanced_photon_core"
+    },
+    "C": {
+      "item": "ad_astra_dyson:cryo_infused_energy_pipe"
+    }
+  },
+  "pattern": [
+    "ALA",
+    "RPR",
+    "ACA"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:advanced_laser_receiver_controller",
+    "count": 1
+  }
+}

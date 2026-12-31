@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "minecraft:bucket"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "P": {
+      "item": "ad_astra_dyson:cryo_infused_energy_pipe"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "pattern": [
+    "GBG",
+    "PRP",
+    "GBG"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:fluid_output_hatch",
+    "count": 2
+  }
+}

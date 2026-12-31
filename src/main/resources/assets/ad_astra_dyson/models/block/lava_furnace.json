@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "ad_astra_dyson:block/lava_furnace_bottom",
+    "up": "ad_astra_dyson:block/lava_furnace_top",
+    "north": "ad_astra_dyson:block/lava_furnace_front",
+    "south": "ad_astra_dyson:block/lava_furnace_back",
+    "west": "ad_astra_dyson:block/lava_furnace_left",
+    "east": "ad_astra_dyson:block/lava_furnace_right",
+    "particle": "ad_astra_dyson:block/lava_furnace_front"
+  }
+}

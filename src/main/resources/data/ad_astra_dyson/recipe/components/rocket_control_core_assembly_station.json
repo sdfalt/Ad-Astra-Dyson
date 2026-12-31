@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "E": {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    "F": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "pattern": [
+    "FGF",
+    "AER"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:rocket_control_core_assembly_station",
+    "count": 1
+  }
+}

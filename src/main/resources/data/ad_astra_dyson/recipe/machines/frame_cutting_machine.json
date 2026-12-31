@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "ad_astra_dyson:netherite_blade"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "T": {
+      "item": "minecraft:crafting_table"
+    }
+  },
+  "pattern": [
+    "BSB",
+    "HTH",
+    "SSS"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:frame_cutting_machine",
+    "count": 1
+  }
+}

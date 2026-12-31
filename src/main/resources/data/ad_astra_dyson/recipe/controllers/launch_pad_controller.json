@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "ad_astra_dyson:cryo_infused_energy_pipe"
+    },
+    "E": {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    "L": {
+      "item": "ad_astra_dyson:launch_focusing_ring"
+    },
+    "P": {
+      "item": "ad_astra_dyson:rocket_docking_pad"
+    },
+    "S": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "V": {
+      "item": "ad_astra_dyson:fuel_quick_docking_valve"
+    }
+  },
+  "pattern": [
+    "LPL",
+    "VEV",
+    "SCS"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:launch_pad_controller",
+    "count": 1
+  }
+}

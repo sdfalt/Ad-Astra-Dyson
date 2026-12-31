@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "ad_astra_dyson:block/supercold_cryotheum_still",
+    "particle": "ad_astra_dyson:block/supercold_cryotheum_still"
+  }
+}

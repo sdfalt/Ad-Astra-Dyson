@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    "P": {
+      "item": "ad_astra_dyson:redstone_energy_pipe"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "pattern": [
+    "RPR",
+    "PEP",
+    " R "
+  ],
+  "result": {
+    "id": "ad_astra_dyson:resonance_energy_pipe",
+    "count": 3
+  }
+}

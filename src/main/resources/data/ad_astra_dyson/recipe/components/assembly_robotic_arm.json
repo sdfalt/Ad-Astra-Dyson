@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "ad_astra_dyson:netherite_blade"
+    },
+    "C": {
+      "item": "ad_astra_dyson:loading_bay_lock_clamp"
+    },
+    "I": {
+      "tag": "c:rods/steel"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "pattern": [
+    " B ",
+    "ICI",
+    " R "
+  ],
+  "result": {
+    "id": "ad_astra_dyson:assembly_robotic_arm",
+    "count": 1
+  }
+}

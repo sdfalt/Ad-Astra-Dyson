@@ -1,0 +1,37 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "ad_astra_dyson"
+version = "0.21.0"
+displayName = "Ad Astra Dyson v0.21"
+authors = "Ad Astra Dyson project"
+description = '''
+Ad Astra Dyson v0.21 - full implementation.
+Single-block FE machines, custom fluids, energy pipes, nine multiblock controllers,
+seven interface hatches, payload modules, heavy-load rails, reusable rockets,
+space station dimension, four-stage solar ring and laser receivers.
+'''
+enumExtensions = "META-INF/enumextensions.json"
+
+[[dependencies.ad_astra_dyson]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.ad_astra_dyson]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.21.2)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.ad_astra_dyson]]
+modId = "ad_astra"
+type = "required"
+versionRange = "[1.16.0,)"
+ordering = "AFTER"
+side = "BOTH"

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ad_astra_dyson:block/advanced_laser_receiver_controller"
+    }
+  }
+}

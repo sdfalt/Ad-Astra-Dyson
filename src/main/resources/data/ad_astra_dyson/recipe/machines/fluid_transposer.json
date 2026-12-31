@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "B": {
+      "item": "minecraft:bucket"
+    }
+  },
+  "pattern": [
+    "GHG",
+    "SBS",
+    "GSG"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:fluid_transposer",
+    "count": 1
+  }
+}

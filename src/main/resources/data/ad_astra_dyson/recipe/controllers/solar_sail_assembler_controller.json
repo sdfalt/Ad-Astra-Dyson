@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "F": {
+      "item": "ad_astra_dyson:lightweight_sail_frame"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "M": {
+      "item": "ad_astra_dyson:solar_sail_membrane"
+    }
+  },
+  "pattern": [
+    "MFM",
+    "AGA",
+    "MFM"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:solar_sail_assembler_controller",
+    "count": 1
+  }
+}

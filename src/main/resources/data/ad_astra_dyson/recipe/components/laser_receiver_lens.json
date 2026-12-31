@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "E": {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "pattern": [
+    "GAG",
+    "AER"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:laser_receiver_lens",
+    "count": 1
+  }
+}

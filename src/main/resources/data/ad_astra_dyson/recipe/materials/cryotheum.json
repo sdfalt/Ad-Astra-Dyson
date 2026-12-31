@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "ad_astra_dyson:cryotheum_powder"
+    },
+    {
+      "item": "ad_astra_dyson:cryotheum_powder"
+    },
+    {
+      "item": "minecraft:snowball"
+    }
+  ],
+  "result": {
+    "id": "ad_astra_dyson:cryotheum",
+    "count": 1
+  }
+}

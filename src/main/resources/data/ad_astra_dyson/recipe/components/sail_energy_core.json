@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "E": {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    "M": {
+      "item": "ad_astra_dyson:solar_sail_membrane"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "pattern": [
+    " M ",
+    "AER",
+    " M "
+  ],
+  "result": {
+    "id": "ad_astra_dyson:sail_energy_core",
+    "count": 1
+  }
+}

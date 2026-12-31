@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "pattern": [
+    "HF",
+    "GR"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:material_sorting_output",
+    "count": 1
+  }
+}

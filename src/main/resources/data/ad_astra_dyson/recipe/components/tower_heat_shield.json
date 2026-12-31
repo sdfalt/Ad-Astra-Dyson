@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "I": {
+      "tag": "c:ingots/steel"
+    }
+  },
+  "pattern": [
+    "IFI",
+    " G "
+  ],
+  "result": {
+    "id": "ad_astra_dyson:tower_heat_shield",
+    "count": 1
+  }
+}

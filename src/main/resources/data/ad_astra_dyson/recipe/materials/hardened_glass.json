@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    }
+  },
+  "pattern": [
+    "GSG",
+    "SSS",
+    "GSG"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:hardened_glass",
+    "count": 4
+  }
+}

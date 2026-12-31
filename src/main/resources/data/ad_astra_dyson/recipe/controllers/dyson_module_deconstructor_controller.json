@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "ad_astra_dyson:netherite_blade"
+    },
+    "D": {
+      "item": "ad_astra_dyson:dismantling_cutting_head"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "O": {
+      "item": "ad_astra_dyson:material_sorting_output"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "S": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    }
+  },
+  "pattern": [
+    "SDS",
+    "OBO",
+    "HRH"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:dyson_module_deconstructor_controller",
+    "count": 1
+  }
+}

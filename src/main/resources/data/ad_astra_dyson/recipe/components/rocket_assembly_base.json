@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "E": {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    "F": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    }
+  },
+  "pattern": [
+    "AFA",
+    "GEG",
+    "FF "
+  ],
+  "result": {
+    "id": "ad_astra_dyson:rocket_assembly_base",
+    "count": 1
+  }
+}

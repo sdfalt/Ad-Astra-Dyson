@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    },
+    "E": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    }
+  },
+  "pattern": [
+    "GSG",
+    "EEE",
+    "GSG"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:electrolyzer",
+    "count": 1
+  }
+}

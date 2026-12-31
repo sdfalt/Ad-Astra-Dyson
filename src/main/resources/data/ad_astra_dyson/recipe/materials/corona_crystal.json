@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "ad_astra_dyson:solar_alloy_ingot"
+    },
+    {
+      "item": "ad_astra_dyson:solar_alloy_ingot"
+    },
+    {
+      "item": "ad_astra_dyson:cryotheum"
+    },
+    {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    {
+      "item": "ad_astra_dyson:platinum_ingot"
+    }
+  ],
+  "result": {
+    "id": "ad_astra_dyson:corona_crystal",
+    "count": 2
+  }
+}

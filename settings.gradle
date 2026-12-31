@@ -1,0 +1,9 @@
+pluginManagement {
+    repositories {
+        maven { url = uri('file:///E:/workspace/m2seed') }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'ad_astra_dyson'

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": {
+      "tag": "c:ingots/steel"
+    },
+    "W": {
+      "item": "ad_astra_dyson:crusher_hammer"
+    }
+  },
+  "pattern": [
+    " I ",
+    "IWI",
+    " I "
+  ],
+  "result": {
+    "count": 1,
+    "id": "ad_astra_dyson:projection_tool"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "ad_astra_dyson:crushing",
+  "ingredient": {
+    "item": "minecraft:obsidian"
+  },
+  "result": {
+    "id": "ad_astra_dyson:obsidian_powder",
+    "count": 1
+  }
+}

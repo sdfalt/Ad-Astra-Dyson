@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "ad_astra:desh_ingot"
+    },
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "S": {
+      "item": "ad_astra_dyson:special_steel_ingot"
+    }
+  },
+  "pattern": [
+    "DSD",
+    "SNS",
+    "DSD"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:solar_alloy_ingot",
+    "count": 4
+  }
+}

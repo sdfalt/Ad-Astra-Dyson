@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ad_astra_dyson:block/rocket_control_core_assembly_station"
+    }
+  }
+}

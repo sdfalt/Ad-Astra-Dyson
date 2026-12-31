@@ -1,0 +1,151 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "missing": "ad_astra_dyson:block/redstone_energy_pipe_empty",
+    "particle": "ad_astra_dyson:block/redstone_energy_pipe_empty"
+  },
+  "elements": [
+    {
+      "from": [
+        15,
+        4,
+        12.0
+      ],
+      "to": [
+        16,
+        12,
+        16.0
+      ],
+      "color": 7,
+      "faces": {
+        "east": {
+          "uv": [
+            0.0,
+            4.0,
+            8.0,
+            8.0
+          ],
+          "rotation": 270,
+          "texture": "#missing"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            0.0,
+            8.0,
+            4.0
+          ],
+          "rotation": 270,
+          "texture": "#missing"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        4,
+        12.0
+      ],
+      "to": [
+        1,
+        12,
+        16.0
+      ],
+      "color": 7,
+      "faces": {
+        "west": {
+          "uv": [
+            0.0,
+            0.0,
+            8.0,
+            4.0
+          ],
+          "rotation": 270,
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            4.0,
+            8.0,
+            8.0
+          ],
+          "rotation": 270,
+          "texture": "#missing"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        15,
+        12.0
+      ],
+      "to": [
+        12,
+        16,
+        16.0
+      ],
+      "color": 7,
+      "faces": {
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            8.0,
+            4.0
+          ],
+          "rotation": 0,
+          "texture": "#missing"
+        },
+        "down": {
+          "uv": [
+            0.0,
+            4.0,
+            8.0,
+            8.0
+          ],
+          "rotation": 0,
+          "texture": "#missing"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        0,
+        12.0
+      ],
+      "to": [
+        12,
+        1,
+        16.0
+      ],
+      "color": 7,
+      "faces": {
+        "down": {
+          "uv": [
+            0.0,
+            4.0,
+            8.0,
+            8.0
+          ],
+          "rotation": 0,
+          "texture": "#missing"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            8.0,
+            4.0
+          ],
+          "rotation": 0,
+          "texture": "#missing"
+        }
+      }
+    }
+  ],
+  "render_type": "translucent"
+}

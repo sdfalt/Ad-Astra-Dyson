@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "ad_astra_dyson:block/loading_bay_lock_clamp"
+  }
+}

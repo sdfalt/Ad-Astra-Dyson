@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "item": "ad_astra_dyson:ender_powder"
+  },
+  "result": {
+    "id": "ad_astra_dyson:ender_ingot"
+  },
+  "experience": 0.5,
+  "cookingtime": 200
+}

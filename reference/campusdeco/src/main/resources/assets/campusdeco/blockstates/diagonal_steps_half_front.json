@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "campusdeco:block/diagonal_steps_half_front"
+    },
+    "facing=south": {
+      "model": "campusdeco:block/diagonal_steps_half_front",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "campusdeco:block/diagonal_steps_half_front",
+      "y": 180
+    },
+    "facing=north": {
+      "model": "campusdeco:block/diagonal_steps_half_front",
+      "y": 270
+    }
+  }
+}

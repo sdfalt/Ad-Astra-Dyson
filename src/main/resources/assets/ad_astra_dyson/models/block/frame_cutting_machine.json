@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "ad_astra_dyson:block/frame_cutting_machine_bottom",
+    "up": "ad_astra_dyson:block/frame_cutting_machine_top",
+    "north": "ad_astra_dyson:block/frame_cutting_machine_front",
+    "south": "ad_astra_dyson:block/frame_cutting_machine_back",
+    "west": "ad_astra_dyson:block/frame_cutting_machine_left",
+    "east": "ad_astra_dyson:block/frame_cutting_machine_right",
+    "particle": "ad_astra_dyson:block/frame_cutting_machine_front"
+  }
+}

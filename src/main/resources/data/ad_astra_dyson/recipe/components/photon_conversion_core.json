@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "F": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "P": {
+      "item": "ad_astra_dyson:cryo_infused_energy_pipe"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "pattern": [
+    "RAR",
+    "FAP"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:photon_conversion_core",
+    "count": 1
+  }
+}

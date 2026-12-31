@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    { "item": "campusdeco:tiered_steps_half_front" },
+    { "item": "minecraft:white_terracotta" }
+  ],
+  "result": {
+    "id": "campusdeco:tiered_steps_half_front_tile",
+    "count": 1
+  }
+}

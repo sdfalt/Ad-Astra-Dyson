@@ -1,0 +1,336 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "north": "!pipe",
+        "east": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_north_east"
+      }
+    },
+    {
+      "when": {
+        "north": "!pipe",
+        "west": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_north_west"
+      }
+    },
+    {
+      "when": {
+        "north": "!pipe",
+        "up": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_north_up"
+      }
+    },
+    {
+      "when": {
+        "north": "!pipe",
+        "down": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_north_down"
+      }
+    },
+    {
+      "when": {
+        "south": "!pipe",
+        "east": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_south_east"
+      }
+    },
+    {
+      "when": {
+        "south": "!pipe",
+        "west": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_south_west"
+      }
+    },
+    {
+      "when": {
+        "south": "!pipe",
+        "up": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_south_up"
+      }
+    },
+    {
+      "when": {
+        "south": "!pipe",
+        "down": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_south_down"
+      }
+    },
+    {
+      "when": {
+        "east": "!pipe",
+        "up": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_east_up"
+      }
+    },
+    {
+      "when": {
+        "east": "!pipe",
+        "down": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_east_down"
+      }
+    },
+    {
+      "when": {
+        "west": "!pipe",
+        "up": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_west_up"
+      }
+    },
+    {
+      "when": {
+        "west": "!pipe",
+        "down": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_edge_west_down"
+      }
+    },
+    {
+      "when": {
+        "north": "!pipe",
+        "east": "!pipe",
+        "down": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_corner_down_east_north"
+      }
+    },
+    {
+      "when": {
+        "north": "!pipe",
+        "east": "!pipe",
+        "up": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_corner_east_north_up"
+      }
+    },
+    {
+      "when": {
+        "north": "!pipe",
+        "west": "!pipe",
+        "down": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_corner_down_north_west"
+      }
+    },
+    {
+      "when": {
+        "north": "!pipe",
+        "west": "!pipe",
+        "up": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_corner_north_up_west"
+      }
+    },
+    {
+      "when": {
+        "south": "!pipe",
+        "east": "!pipe",
+        "down": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_corner_down_east_south"
+      }
+    },
+    {
+      "when": {
+        "south": "!pipe",
+        "east": "!pipe",
+        "up": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_corner_east_south_up"
+      }
+    },
+    {
+      "when": {
+        "south": "!pipe",
+        "west": "!pipe",
+        "down": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_corner_down_south_west"
+      }
+    },
+    {
+      "when": {
+        "south": "!pipe",
+        "west": "!pipe",
+        "up": "!pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_corner_south_up_west"
+      }
+    },
+    {
+      "when": {
+        "north": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_edge_north"
+      }
+    },
+    {
+      "when": {
+        "east": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_edge_east"
+      }
+    },
+    {
+      "when": {
+        "south": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_edge_south"
+      }
+    },
+    {
+      "when": {
+        "west": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_edge_west"
+      }
+    },
+    {
+      "when": {
+        "up": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_edge_up"
+      }
+    },
+    {
+      "when": {
+        "down": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_edge_down"
+      }
+    },
+    {
+      "when": {
+        "north": "closed"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_panel_north"
+      }
+    },
+    {
+      "when": {
+        "east": "closed"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_panel_east"
+      }
+    },
+    {
+      "when": {
+        "south": "closed"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_panel_south"
+      }
+    },
+    {
+      "when": {
+        "west": "closed"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_panel_west"
+      }
+    },
+    {
+      "when": {
+        "up": "closed"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_panel_up"
+      }
+    },
+    {
+      "when": {
+        "down": "closed"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_panel_down"
+      }
+    },
+    {
+      "when": {
+        "north": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_panel_north"
+      }
+    },
+    {
+      "when": {
+        "east": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_panel_east"
+      }
+    },
+    {
+      "when": {
+        "south": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_panel_south"
+      }
+    },
+    {
+      "when": {
+        "west": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_panel_west"
+      }
+    },
+    {
+      "when": {
+        "up": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_panel_up"
+      }
+    },
+    {
+      "when": {
+        "down": "pipe"
+      },
+      "apply": {
+        "model": "ad_astra_dyson:block/pipes/redstone_energy_pipe_empty_ext_panel_down"
+      }
+    }
+  ]
+}

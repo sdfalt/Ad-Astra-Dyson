@@ -1,0 +1,31 @@
+{
+  "type": "ad_astra_dyson:shapeless_remainder",
+  "ingredients": [
+    {
+      "item": "ad_astra_dyson:tin_powder"
+    },
+    {
+      "item": "ad_astra_dyson:tin_powder"
+    },
+    {
+      "item": "ad_astra_dyson:silver_powder"
+    },
+    {
+      "item": "ad_astra_dyson:platinum_powder"
+    },
+    {
+      "item": "ad_astra_dyson:resonant_molten_ender_pearl_bucket"
+    }
+  ],
+  "container": {
+    "item": "ad_astra_dyson:resonant_molten_ender_pearl_bucket"
+  },
+  "remainder": {
+    "id": "minecraft:bucket",
+    "count": 1
+  },
+  "result": {
+    "id": "ad_astra_dyson:ender_powder",
+    "count": 4
+  }
+}

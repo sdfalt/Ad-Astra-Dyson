@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "ad_astra_dyson:cryotheum_powder"
+    },
+    "F": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "I": {
+      "tag": "c:ingots/steel"
+    }
+  },
+  "pattern": [
+    " C ",
+    "GFI",
+    " C "
+  ],
+  "result": {
+    "id": "ad_astra_dyson:cryotheum_radiator",
+    "count": 1
+  }
+}

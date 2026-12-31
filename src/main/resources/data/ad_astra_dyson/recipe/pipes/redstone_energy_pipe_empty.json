@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    }
+  },
+  "pattern": [
+    "AGA"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:redstone_energy_pipe_empty",
+    "count": 1
+  }
+}

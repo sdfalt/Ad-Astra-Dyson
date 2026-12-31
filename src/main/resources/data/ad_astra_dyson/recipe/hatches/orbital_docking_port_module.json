@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "K": {
+      "item": "ad_astra_dyson:loading_bay_lock_clamp"
+    },
+    "R": {
+      "item": "ad_astra_dyson:electromagnetic_acceleration_rail"
+    }
+  },
+  "pattern": [
+    "RKR",
+    "GEG",
+    "RKR"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:orbital_docking_port_module",
+    "count": 2
+  }
+}

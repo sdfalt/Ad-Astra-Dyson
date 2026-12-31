@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "ad_astra_dyson:corona_crystal"
+    },
+    {
+      "item": "ad_astra_dyson:corona_crystal"
+    },
+    {
+      "item": "ad_astra_dyson:special_steel_ingot"
+    },
+    {
+      "item": "ad_astra_dyson:special_steel_ingot"
+    }
+  ],
+  "result": {
+    "id": "ad_astra_dyson:photon_alloy_ingot",
+    "count": 2
+  }
+}

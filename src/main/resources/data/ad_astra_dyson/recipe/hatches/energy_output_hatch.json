@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "E": {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "R": {
+      "item": "ad_astra_dyson:resonance_energy_pipe"
+    }
+  },
+  "pattern": [
+    "ARA",
+    "GEG",
+    "ARA"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:energy_output_hatch",
+    "count": 2
+  }
+}

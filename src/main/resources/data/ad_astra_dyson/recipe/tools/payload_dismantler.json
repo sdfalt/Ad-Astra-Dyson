@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "ad_astra_dyson:netherite_blade"
+    },
+    "I": {
+      "tag": "c:rods/steel"
+    },
+    "F": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    }
+  },
+  "pattern": [
+    " B ",
+    "IFI",
+    " I "
+  ],
+  "result": {
+    "count": 1,
+    "id": "ad_astra_dyson:payload_dismantler"
+  }
+}

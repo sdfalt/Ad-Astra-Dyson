@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": {
+      "item": "minecraft:furnace"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    }
+  },
+  "pattern": [
+    "RSR",
+    "SFS",
+    "RSR"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:lava_furnace",
+    "count": 1
+  }
+}

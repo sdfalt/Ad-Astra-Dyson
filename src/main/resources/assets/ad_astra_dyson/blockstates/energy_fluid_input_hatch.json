@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ad_astra_dyson:block/energy_fluid_input_hatch"
+    }
+  }
+}

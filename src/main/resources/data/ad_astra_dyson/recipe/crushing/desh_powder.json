@@ -1,0 +1,10 @@
+{
+  "type": "ad_astra_dyson:crushing",
+  "ingredient": {
+    "tag": "c:ingots/desh"
+  },
+  "result": {
+    "id": "ad_astra_dyson:desh_powder",
+    "count": 1
+  }
+}

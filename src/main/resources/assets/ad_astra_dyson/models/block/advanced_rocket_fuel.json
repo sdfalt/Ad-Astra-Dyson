@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "ad_astra_dyson:block/advanced_rocket_fuel_still",
+    "particle": "ad_astra_dyson:block/advanced_rocket_fuel_still"
+  }
+}

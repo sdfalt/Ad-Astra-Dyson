@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "B": {
+      "item": "minecraft:redstone_block"
+    },
+    "E": {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "R": {
+      "item": "ad_astra_dyson:electromagnetic_acceleration_rail"
+    },
+    "S": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    }
+  },
+  "pattern": [
+    "RAR",
+    "GEG",
+    "SBS"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:maglev_turntable_core",
+    "count": 1
+  }
+}

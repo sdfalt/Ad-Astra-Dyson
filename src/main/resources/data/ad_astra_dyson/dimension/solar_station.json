@@ -1,0 +1,13 @@
+{
+  "type": "ad_astra_dyson:solar_station",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "ad_astra_dyson:solar_station",
+      "lakes": false,
+      "features": false,
+      "layers": [],
+      "structure_overrides": []
+    }
+  }
+}

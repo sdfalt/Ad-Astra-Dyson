@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "ad_astra_dyson:item_output_hatch"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "ad_astra_dyson:blocks/item_output_hatch"
+}

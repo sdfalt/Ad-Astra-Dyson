@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": {
+      "item": "ad_astra_dyson:ender_ingot"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "P": {
+      "item": "ad_astra_dyson:rocket_docking_pad"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "T": {
+      "item": "ad_astra_dyson:cargo_transfer_arm"
+    },
+    "V": {
+      "item": "ad_astra_dyson:fuel_quick_docking_valve"
+    }
+  },
+  "pattern": [
+    "PTP",
+    "VEV",
+    "GRG"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:space_station_receiving_module_controller",
+    "count": 1
+  }
+}

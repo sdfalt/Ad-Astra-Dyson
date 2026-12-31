@@ -1,0 +1,10 @@
+{
+  "type": "ad_astra_dyson:crushing",
+  "ingredient": {
+    "tag": "c:ingots/steel"
+  },
+  "result": {
+    "id": "ad_astra_dyson:steel_powder",
+    "count": 1
+  }
+}

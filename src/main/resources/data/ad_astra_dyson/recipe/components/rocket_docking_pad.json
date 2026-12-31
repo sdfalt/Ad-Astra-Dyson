@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "tag": "c:storage_blocks/steel"
+    },
+    "E": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "F": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    }
+  },
+  "pattern": [
+    "FGF",
+    "BEB",
+    " G "
+  ],
+  "result": {
+    "id": "ad_astra_dyson:rocket_docking_pad",
+    "count": 1
+  }
+}

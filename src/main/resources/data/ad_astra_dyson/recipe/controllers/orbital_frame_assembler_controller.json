@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "ad_astra_dyson:netherite_blade"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "R": {
+      "item": "ad_astra_dyson:electromagnetic_acceleration_rail"
+    },
+    "S": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    }
+  },
+  "pattern": [
+    "SRS",
+    "GBG",
+    "SHS"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:orbital_frame_assembler_controller",
+    "count": 1
+  }
+}

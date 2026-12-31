@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "tag": "ad_astra_dyson:carbon_powders"
+    },
+    "D": {
+      "item": "ad_astra_dyson:desh_powder"
+    },
+    "H": {
+      "tag": "ad_astra_dyson:diamond_or_obsidian_powders"
+    },
+    "S": {
+      "item": "ad_astra_dyson:steel_powder"
+    }
+  },
+  "pattern": [
+    "SCS",
+    "SHS",
+    " D "
+  ],
+  "result": {
+    "id": "ad_astra_dyson:special_steel_powder",
+    "count": 1
+  }
+}

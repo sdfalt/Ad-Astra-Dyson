@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "ad_astra_dyson:block/crusher_bottom",
+    "up": "ad_astra_dyson:block/crusher_top",
+    "north": "ad_astra_dyson:block/crusher_front",
+    "south": "ad_astra_dyson:block/crusher_back",
+    "west": "ad_astra_dyson:block/crusher_left",
+    "east": "ad_astra_dyson:block/crusher_right",
+    "particle": "ad_astra_dyson:block/crusher_front"
+  }
+}

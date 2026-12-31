@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "L": {
+      "item": "ad_astra_dyson:laser_receiver_lens"
+    },
+    "A": {
+      "item": "ad_astra_dyson:photon_alloy_ingot"
+    },
+    "C": {
+      "item": "ad_astra_dyson:corona_crystal"
+    }
+  },
+  "pattern": [
+    "GLG",
+    "ACA",
+    "GLG"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:advanced_laser_lens",
+    "count": 1
+  }
+}

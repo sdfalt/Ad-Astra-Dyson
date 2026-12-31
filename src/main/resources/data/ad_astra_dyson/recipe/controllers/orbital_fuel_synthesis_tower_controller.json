@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "minecraft:bucket"
+    },
+    "C": {
+      "item": "ad_astra_dyson:condenser_block"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "H": {
+      "item": "ad_astra_dyson:high_pressure_synthesis_core"
+    },
+    "P": {
+      "item": "ad_astra_dyson:cryo_infused_energy_pipe"
+    },
+    "S": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    }
+  },
+  "pattern": [
+    "GCG",
+    "PHP",
+    "SBS"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:orbital_fuel_synthesis_tower_controller",
+    "count": 1
+  }
+}

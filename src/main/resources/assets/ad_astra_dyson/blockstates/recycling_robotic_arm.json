@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ad_astra_dyson:block/recycling_robotic_arm"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:electrum_ingot"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "P": {
+      "item": "ad_astra_dyson:resonance_energy_pipe"
+    }
+  },
+  "pattern": [
+    "AGA",
+    "GPG",
+    "AGA"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:cryo_infused_energy_pipe_empty",
+    "count": 1
+  }
+}

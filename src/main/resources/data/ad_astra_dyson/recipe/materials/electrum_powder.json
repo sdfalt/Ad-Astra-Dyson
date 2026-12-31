@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "ad_astra_dyson:gold_powder"
+    },
+    "S": {
+      "item": "ad_astra_dyson:silver_powder"
+    }
+  },
+  "pattern": [
+    "GS"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:electrum_powder",
+    "count": 1
+  }
+}

@@ -1,0 +1,10 @@
+.gradle/
+.gradle-home/
+build/
+run/
+.idea/
+*.iml
+*.log
+
+__pycache__/
+*.pyc

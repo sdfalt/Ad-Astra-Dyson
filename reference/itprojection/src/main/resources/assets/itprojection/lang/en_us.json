@@ -1,0 +1,23 @@
+{
+  "itemGroup.itprojection": "IT Projection",
+  "item.itprojection.projection_tool": "Multiblock Projector",
+  "item.itprojection.creative_structure_placer": "Creative Structure Placer",
+  "key.categories.itprojection": "IT Projection",
+  "desc.itprojection.info.key.projection.confirm": "Projection: confirm / release",
+  "desc.itprojection.info.projection.pick": "Choose a multiblock to project",
+  "desc.itprojection.info.projection.clear": "Clear projection",
+  "desc.itprojection.info.projection.scroll": "Showing %s-%s of %s (scroll)",
+  "desc.itprojection.info.projection.active": "%s: %s / %s blocks  |  %s  |  %s",
+  "desc.itprojection.info.projection.done": "all blocks placed",
+  "desc.itprojection.info.projection.layer": "layer %s (%s blocks left)",
+  "desc.itprojection.info.projection.allLayers": "full structure",
+  "desc.itprojection.info.projection.allMods": "All",
+  "desc.itprojection.info.projection.following": "following aim - %s to confirm",
+  "desc.itprojection.info.projection.locked": "locked - %s to release",
+  "desc.itprojection.info.projection.confirmPlace": "%s ready - press %s again to place",
+  "desc.itprojection.info.projection.placed": "Placed %s blocks",
+  "desc.itprojection.info.projection.mod.immersiveengineering": "Immersive Engineering",
+  "desc.itprojection.info.projection.mod.immersivepetroleum": "Immersive Petroleum",
+  "desc.itprojection.info.projection.mod.immersivetechnology": "Immersive Technology",
+  "desc.itprojection.info.projection.mod.immersiveconvergence": "Immersive Convergence"
+}

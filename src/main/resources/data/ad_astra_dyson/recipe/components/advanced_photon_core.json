@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "ad_astra_dyson:photon_alloy_ingot"
+    },
+    "C": {
+      "item": "ad_astra_dyson:corona_crystal"
+    },
+    "P": {
+      "item": "ad_astra_dyson:photon_conversion_core"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    }
+  },
+  "pattern": [
+    "ACA",
+    "CPC",
+    "AGA"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:advanced_photon_core",
+    "count": 1
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "ad_astra_dyson:block/special_steel_frame"
+  },
+  "render_type": "minecraft:cutout"
+}

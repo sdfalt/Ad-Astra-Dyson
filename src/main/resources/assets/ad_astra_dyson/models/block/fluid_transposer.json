@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "ad_astra_dyson:block/fluid_transposer_bottom",
+    "up": "ad_astra_dyson:block/fluid_transposer_top",
+    "north": "ad_astra_dyson:block/fluid_transposer_front",
+    "south": "ad_astra_dyson:block/fluid_transposer_back",
+    "west": "ad_astra_dyson:block/fluid_transposer_left",
+    "east": "ad_astra_dyson:block/fluid_transposer_right",
+    "particle": "ad_astra_dyson:block/fluid_transposer_front"
+  }
+}

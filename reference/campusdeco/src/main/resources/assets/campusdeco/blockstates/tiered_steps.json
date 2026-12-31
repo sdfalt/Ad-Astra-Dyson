@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=east,type=bottom": {
+      "model": "campusdeco:block/tiered_steps"
+    },
+    "facing=east,type=top": {
+      "model": "campusdeco:block/tiered_steps_top"
+    },
+    "facing=east,type=double": {
+      "model": "campusdeco:block/tiered_steps_double"
+    },
+    "facing=south,type=bottom": {
+      "model": "campusdeco:block/tiered_steps",
+      "y": 90
+    },
+    "facing=south,type=top": {
+      "model": "campusdeco:block/tiered_steps_top",
+      "y": 90
+    },
+    "facing=south,type=double": {
+      "model": "campusdeco:block/tiered_steps_double",
+      "y": 90
+    },
+    "facing=west,type=bottom": {
+      "model": "campusdeco:block/tiered_steps",
+      "y": 180
+    },
+    "facing=west,type=top": {
+      "model": "campusdeco:block/tiered_steps_top",
+      "y": 180
+    },
+    "facing=west,type=double": {
+      "model": "campusdeco:block/tiered_steps_double",
+      "y": 180
+    },
+    "facing=north,type=bottom": {
+      "model": "campusdeco:block/tiered_steps",
+      "y": 270
+    },
+    "facing=north,type=top": {
+      "model": "campusdeco:block/tiered_steps_top",
+      "y": 270
+    },
+    "facing=north,type=double": {
+      "model": "campusdeco:block/tiered_steps_double",
+      "y": 270
+    }
+  }
+}

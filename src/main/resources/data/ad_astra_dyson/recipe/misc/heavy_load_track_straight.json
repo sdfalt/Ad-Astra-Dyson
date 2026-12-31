@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": {
+      "item": "ad_astra_dyson:special_steel_frame"
+    },
+    "R": {
+      "item": "ad_astra_dyson:electromagnetic_acceleration_rail"
+    },
+    "G": {
+      "item": "ad_astra_dyson:hardened_glass"
+    },
+    "C": {
+      "item": "ad_astra_dyson:cryo_infused_energy_pipe"
+    }
+  },
+  "pattern": [
+    "FRF",
+    "GCG",
+    "FRF"
+  ],
+  "result": {
+    "id": "ad_astra_dyson:heavy_load_track_straight",
+    "count": 1
+  }
+}
