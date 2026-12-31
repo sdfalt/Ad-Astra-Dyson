@@ -8,6 +8,7 @@ import com.adastra.dyson.util.ModEnergyStorage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * FE transfer through connected filled energy pipes.
@@ -48,7 +50,11 @@ public final class EnergyNetwork {
     private record Endpoint(BlockPos pos, IEnergyStorage storage) {
     }
 
-    private static final Map<ResourceKey<Level>, TickState> STATES = new HashMap<>();
+    /**
+     * Per-server, per-dimension tick state. Keyed by the server instance so a new world/server
+     * never inherits stale entries; dropped on server stop and pruned per dimension on unload.
+     */
+    private static final Map<MinecraftServer, Map<ResourceKey<Level>, TickState>> STATES = new WeakHashMap<>();
 
     private EnergyNetwork() {
     }
@@ -63,8 +69,22 @@ public final class EnergyNetwork {
         return Config.REDSTONE_PIPE_THROUGHPUT.get();
     }
 
+    /** Drops all per-dimension state of a stopping server. */
+    public static void discard(MinecraftServer server) {
+        STATES.remove(server);
+    }
+
+    /** Drops the state of an unloading dimension. */
+    public static void onLevelUnload(ServerLevel level) {
+        Map<ResourceKey<Level>, TickState> states = STATES.get(level.getServer());
+        if (states != null) {
+            states.remove(level.dimension());
+        }
+    }
+
     public static void tick(ServerLevel level, BlockPos origin) {
-        TickState state = STATES.computeIfAbsent(level.dimension(), key -> new TickState());
+        TickState state = STATES.computeIfAbsent(level.getServer(), key -> new HashMap<>())
+                .computeIfAbsent(level.dimension(), key -> new TickState());
         long now = level.getGameTime();
         if (state.tick != now) {
             state.tick = now;

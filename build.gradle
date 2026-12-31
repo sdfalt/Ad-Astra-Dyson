@@ -19,6 +19,14 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 21
 }
 
+// Offline builds resolve NeoForge from a local Maven mirror. Override its location with
+// -PlocalMavenMirror=/path/to/mirror or the LOCAL_MAVEN_MIRROR environment variable; the default
+// is the mirror used on the original build machine.
+def localMavenMirror = providers.gradleProperty('localMavenMirror')
+        .orElse(providers.environmentVariable('LOCAL_MAVEN_MIRROR'))
+        .getOrElse('E:/workspace/m2seed')
+def localMavenMirrorDir = file(localMavenMirror)
+
 neoForge {
     enable {
         version = project.neo_version
@@ -44,10 +52,16 @@ neoForge {
     }
 }
 
+// The self tests in src/test/java are plain Java (no JUnit dependency) and need the Minecraft /
+// NeoForge classes on their compile and runtime classpath.
+neoForge.addModdingDependenciesTo(sourceSets.test)
+
 repositories {
-    maven {
-        name = 'localSeed'
-        url = uri('file:///E:/workspace/m2seed')
+    if (localMavenMirrorDir.isDirectory()) {
+        maven {
+            name = 'localSeed'
+            url = localMavenMirrorDir.toURI()
+        }
     }
     mavenCentral()
 }
@@ -70,13 +84,33 @@ dependencies {
     compileOnly files('libs/emi-1.1.24+1.21.1+neoforge.jar')
 }
 
-// maven.neoforged.net is unreachable from this machine. Redirect the
-// repository added by ModDevGradle to the complete local NeoForge mirror.
+// maven.neoforged.net is unreachable from the build machine. Redirect the repository added by
+// ModDevGradle to the local NeoForge mirror when one is configured.
 allprojects {
     repositories.all { repo ->
         if (repo instanceof MavenArtifactRepository
-                && repo.url.toString().contains('maven.neoforged.net')) {
-            repo.url = uri('file:///E:/workspace/m2seed')
+                && repo.url.toString().contains('maven.neoforged.net')
+                && localMavenMirrorDir.isDirectory()) {
+            repo.url = localMavenMirrorDir.toURI()
         }
     }
+}
+
+// Dependency-free self tests: ./gradlew selfTest --offline (also part of check / build).
+tasks.register('selfTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs the dependency-free self tests in src/test/java.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.adastra.dyson.SelfTest'
+    workingDir = projectDir
+}
+
+// The tests are a plain Java runner (task selfTest) rather than JUnit tests, so the default
+// JUnit test task is disabled; check/build still run selfTest.
+tasks.named('test') {
+    enabled = false
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('selfTest')
 }

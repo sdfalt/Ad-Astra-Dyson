@@ -3,13 +3,14 @@ package com.adastra.dyson.util;
 import com.adastra.dyson.block.MachineBlock;
 import com.adastra.dyson.blockentity.HatchBlockEntity;
 import com.adastra.dyson.blockentity.MachineBlockEntity;
-import com.adastra.dyson.compat.IntegrationContent;
 import com.adastra.dyson.menu.HatchMenu;
 import com.adastra.dyson.menu.MachineMenu;
 import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.network.ModNetwork;
 import com.adastra.dyson.network.SlotFillPayload;
 import com.adastra.dyson.recipe.CrushingRecipe;
+import com.adastra.dyson.recipe.MachineProcess;
+import com.adastra.dyson.recipe.ProcessTable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -41,12 +42,12 @@ import java.util.Map;
  * sail assembler) fill the 27 slots of an open item input hatch / orbital docking port.</p>
  */
 public final class RecipeFill {
-    public static final String FRAME_CUTTER = "frame_cutter";
-    public static final String LAVA_FURNACE = "lava_furnace";
-    public static final String FLUID_TRANSPOSER = "fluid_transposer";
-    public static final String ELECTROLYZER = "electrolyzer";
-    public static final String FRAME_ASSEMBLER = "frame_assembler";
-    public static final String SAIL_ASSEMBLER = "sail_assembler";
+    public static final String FRAME_CUTTER = ProcessTable.FRAME_CUTTER;
+    public static final String LAVA_FURNACE = ProcessTable.LAVA_FURNACE;
+    public static final String FLUID_TRANSPOSER = ProcessTable.FLUID_TRANSPOSER;
+    public static final String ELECTROLYZER = ProcessTable.ELECTROLYZER;
+    public static final String FRAME_ASSEMBLER = ProcessTable.FRAME_ASSEMBLER;
+    public static final String SAIL_ASSEMBLER = ProcessTable.SAIL_ASSEMBLER;
     /** Crusher recipes are the data-driven {@code ad_astra_dyson:crushing} recipes (same as the hammer). */
     public static final String CRUSHER = "crusher";
 
@@ -55,23 +56,23 @@ public final class RecipeFill {
 
     /** Recipe list for a recipe id, or {@code null} for an unknown id. */
     @Nullable
-    public static List<IntegrationContent.MachineProcess> recipes(String recipeId) {
+    public static List<MachineProcess> recipes(String recipeId) {
         if (recipeId == null) {
             return null;
         }
         return switch (recipeId) {
-            case FRAME_CUTTER -> IntegrationContent.frameCutterRecipes();
-            case LAVA_FURNACE -> IntegrationContent.lavaFurnaceRecipes();
-            case FLUID_TRANSPOSER -> IntegrationContent.fluidTransposerRecipes();
-            case ELECTROLYZER -> IntegrationContent.electrolyzerRecipes();
-            case FRAME_ASSEMBLER -> IntegrationContent.frameAssemblerRecipes();
-            case SAIL_ASSEMBLER -> IntegrationContent.sailAssemblerRecipes();
+            case FRAME_CUTTER -> ProcessTable.frameCutterRecipes();
+            case LAVA_FURNACE -> ProcessTable.lavaFurnaceRecipes();
+            case FLUID_TRANSPOSER -> ProcessTable.fluidTransposerRecipes();
+            case ELECTROLYZER -> ProcessTable.electrolyzerRecipes();
+            case FRAME_ASSEMBLER -> ProcessTable.frameAssemblerRecipes();
+            case SAIL_ASSEMBLER -> ProcessTable.sailAssemblerRecipes();
             default -> null;
         };
     }
 
-    public static int indexOf(String recipeId, IntegrationContent.MachineProcess recipe) {
-        List<IntegrationContent.MachineProcess> list = recipes(recipeId);
+    public static int indexOf(String recipeId, MachineProcess recipe) {
+        List<MachineProcess> list = recipes(recipeId);
         if (list == null || recipe == null) {
             return -1;
         }
@@ -84,7 +85,7 @@ public final class RecipeFill {
     }
 
     /** Content comparison: the recipe tables are rebuilt on each call, so ItemStack identity differs. */
-    private static boolean sameProcess(IntegrationContent.MachineProcess a, IntegrationContent.MachineProcess b) {
+    private static boolean sameProcess(MachineProcess a, MachineProcess b) {
         return sameItems(a.itemInputs(), b.itemInputs())
                 && sameItems(a.itemOutputs(), b.itemOutputs())
                 && sameFluids(a.fluidInputs(), b.fluidInputs())
@@ -299,7 +300,7 @@ public final class RecipeFill {
         if (CRUSHER.equals(recipeId)) {
             return applyCrusher(player, pos, recipeIndex, maxTransfer);
         }
-        List<IntegrationContent.MachineProcess> list = recipes(recipeId);
+        List<MachineProcess> list = recipes(recipeId);
         if (list == null || recipeIndex < 0 || recipeIndex >= list.size()) {
             return false;
         }

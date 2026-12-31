@@ -6,11 +6,14 @@ import com.adastra.dyson.blockentity.HatchBlockEntity;
 import com.adastra.dyson.client.HatchScreen;
 import com.adastra.dyson.client.MachineScreen;
 import com.adastra.dyson.compat.IntegrationContent;
+import com.adastra.dyson.compat.ProcessLayout;
 import com.adastra.dyson.menu.HatchMenu;
 import com.adastra.dyson.menu.MachineMenu;
 import com.adastra.dyson.network.ModNetwork;
 import com.adastra.dyson.network.RecipeFillPayload;
 import com.adastra.dyson.recipe.CrushingRecipe;
+import com.adastra.dyson.recipe.MachineProcess;
+import com.adastra.dyson.recipe.ProcessTable;
 import com.adastra.dyson.registry.ModMenus;
 import com.adastra.dyson.registry.ModRegistry;
 import com.adastra.dyson.util.RecipeFill;
@@ -125,14 +128,14 @@ public final class AdAstraEmiPlugin implements EmiPlugin {
                         List.of(),
                         List.of(EmiStack.of(crushing.result())),
                         List.of(), 0, 0));
-                // Crusher machine page (FE powered, same recipes, no hammer; 40 ticks, 20 FE/t).
+                // Crusher machine page (FE powered, same recipes, no hammer).
                 registry.addRecipe(new ProcessEmiRecipe(CRUSHER,
                         AdAstraDyson.id("emi/crusher/" + index),
                         RecipeFill.CRUSHER, index, crushing.ingredient(), List.of(),
                         List.of(EmiIngredient.of(crushing.ingredient())),
                         List.of(),
                         List.of(EmiStack.of(crushing.result())),
-                        List.of(), 40, 20));
+                        List.of(), ProcessTable.CRUSHER_TICKS, ProcessTable.CRUSHER_ENERGY));
                 index++;
             }
         }
@@ -219,9 +222,9 @@ public final class AdAstraEmiPlugin implements EmiPlugin {
     }
 
     private static void addProcesses(EmiRegistry registry, EmiRecipeCategory category, String id,
-                                     List<IntegrationContent.MachineProcess> processes) {
+                                     List<MachineProcess> processes) {
         int index = 0;
-        for (IntegrationContent.MachineProcess process : processes) {
+        for (MachineProcess process : processes) {
             List<ItemStack> itemStacks = new ArrayList<>();
             List<EmiIngredient> itemInputs = new ArrayList<>();
             for (ItemStack stack : process.itemInputs()) {
@@ -303,8 +306,8 @@ public final class AdAstraEmiPlugin implements EmiPlugin {
                          List<EmiIngredient> itemInputs, List<EmiIngredient> fluidInputs,
                          List<EmiStack> itemOutputs, List<EmiStack> fluidOutputs,
                          int ticks, int energyPerTick) {
-            super(category, id, layoutWidth(itemInputs.size(), fluidInputs.size(), itemOutputs.size(),
-                    fluidOutputs.size()), ticks > 0 ? 64 : 56);
+            super(category, id, ProcessLayout.of(itemInputs.size(), fluidInputs.size(), itemOutputs.size(),
+                    fluidOutputs.size()).width(), ProcessLayout.height(ticks));
             this.recipeId = recipeId;
             this.recipeIndex = recipeIndex;
             this.crushingIngredient = crushingIngredient;
@@ -315,23 +318,16 @@ public final class AdAstraEmiPlugin implements EmiPlugin {
             this.fluidOutputs = fluidOutputs;
             this.ticks = ticks;
             this.energyPerTick = energyPerTick;
-            int inCols = Math.max(3, Math.max(itemInputs.size(), fluidInputs.size()));
-            this.arrowX = 4 + inCols * 20 + 2;
-            this.outX = arrowX + 28;
+            ProcessLayout.Box box = ProcessLayout.of(itemInputs.size(), fluidInputs.size(),
+                    itemOutputs.size(), fluidOutputs.size());
+            this.arrowX = box.arrowX();
+            this.outX = box.outX();
             List<EmiIngredient> ins = new ArrayList<>(itemInputs);
             ins.addAll(fluidInputs);
             this.inputs = ins;
             List<EmiStack> outs = new ArrayList<>(itemOutputs);
             outs.addAll(fluidOutputs);
             this.outputs = outs;
-        }
-
-        /** Width for the widest recipe: at least 3 input columns and 2 output columns (154 px). */
-        private static int layoutWidth(int itemIns, int fluidIns, int itemOuts, int fluidOuts) {
-            int inCols = Math.max(3, Math.max(itemIns, fluidIns));
-            int outCols = Math.max(2, Math.max(itemOuts, fluidOuts));
-            int out = 4 + inCols * 20 + 2 + 28;
-            return Math.max(154, out + outCols * 20 + 20);
         }
 
         String recipeId() {
@@ -353,34 +349,30 @@ public final class AdAstraEmiPlugin implements EmiPlugin {
 
         @Override
         public void addWidgets(WidgetHolder widgets) {
-            int x = 4;
+            int x = ProcessLayout.PAD;
             for (EmiIngredient input : itemInputs) {
-                widgets.addSlot(input, x, 4);
-                x += 20;
+                widgets.addSlot(input, x, ProcessLayout.ITEM_ROW_Y);
+                x += ProcessLayout.SLOT;
             }
-            x = 4;
+            x = ProcessLayout.PAD;
             for (EmiIngredient input : fluidInputs) {
-                widgets.addTank(input, x, 28, 16, 16, (int) Math.max(1L, input.getAmount()));
-                x += 20;
+                widgets.addTank(input, x, ProcessLayout.FLUID_ROW_Y, 16, 16, (int) Math.max(1L, input.getAmount()));
+                x += ProcessLayout.SLOT;
             }
-            widgets.addTexture(EmiTexture.EMPTY_ARROW, arrowX, 20);
+            widgets.addTexture(EmiTexture.EMPTY_ARROW, arrowX, ProcessLayout.ARROW_Y);
             x = outX;
             for (EmiStack output : itemOutputs) {
-                widgets.addSlot(output, x, 4);
-                x += 20;
+                widgets.addSlot(output, x, ProcessLayout.ITEM_ROW_Y);
+                x += ProcessLayout.SLOT;
             }
             x = outX;
             for (EmiStack output : fluidOutputs) {
-                widgets.addTank(output, x, 28, 16, 16, (int) Math.max(1L, output.getAmount()));
-                x += 20;
+                widgets.addTank(output, x, ProcessLayout.FLUID_ROW_Y, 16, 16, (int) Math.max(1L, output.getAmount()));
+                x += ProcessLayout.SLOT;
             }
             if (ticks > 0) {
-                Component stats = energyPerTick > 0
-                        ? Component.translatable("jei.ad_astra_dyson.process.stats",
-                                IntegrationContent.secondsText(ticks), energyPerTick)
-                        : Component.translatable("jei.ad_astra_dyson.process.stats_no_energy",
-                                IntegrationContent.secondsText(ticks));
-                widgets.addText(stats, 4, 52, 0x404040, false);
+                widgets.addText(ProcessLayout.statsText(ticks, energyPerTick), ProcessLayout.PAD,
+                        ProcessLayout.STATS_Y, 0x404040, false);
             }
         }
     }

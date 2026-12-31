@@ -1,0 +1,209 @@
+package com.adastra.dyson.blockentity;
+
+import com.adastra.dyson.Config;
+import com.adastra.dyson.multiblock.HatchKind;
+import com.adastra.dyson.registry.ModComponents;
+import com.adastra.dyson.registry.ModFluids;
+import com.adastra.dyson.registry.ModRegistry;
+import com.adastra.dyson.world.SpaceStationHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Containers;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
+import net.neoforged.neoforge.items.ItemStackHandler;
+
+/**
+ * Launch pad: loads and launches the docked launch vehicle. It pulls rocket fuel from the fluid
+ * input hatch into its own tank and tops up the docked vehicle, accepts a vehicle from the item
+ * input hatch (or a right-click / the GUI slot), loads payload modules delivered by the conveyor
+ * through the back 3x3 orbital docking port (or module items from the item input hatch / a
+ * right-click) straight into the vehicle, and once the vehicle carries cargo with enough fuel it
+ * counts down and delivers the cargo to the space station receiving module.
+ */
+final class LaunchPadLogic implements ControllerLogic {
+    /** FE consumed by the launch pad per launch. */
+    static final int LAUNCH_COST = 2_000;
+    /** Countdown length of the launch pad in ticks (5 seconds). */
+    static final int COUNTDOWN_TICKS = 100;
+
+    @Override
+    public void tick(ControllerBlockEntity controller, ServerLevel level) {
+        if (!controller.formed) {
+            if (controller.progress != 0 || controller.maxProgress != 1) {
+                controller.progress = 0;
+                controller.maxProgress = 1;
+                controller.setChanged();
+            }
+            return;
+        }
+        controller.pullEnergy();
+        BlockPos pos = controller.getBlockPos();
+        // 1. rocket fuel from the fluid input hatch into the pad tank.
+        FluidTank fuelTank = controller.fuelTank;
+        if (fuelTank != null && fuelTank.getSpace() > 0) {
+            for (HatchBlockEntity hatch : controller.hatchesOf(HatchKind.FLUID_INPUT)) {
+                FluidTank source = hatch.tank();
+                if (source.isEmpty() || source.getFluid().getFluid() != ModFluids.ROCKET_FUEL.source()) {
+                    continue;
+                }
+                int space = fuelTank.getSpace();
+                if (space <= 0) {
+                    break;
+                }
+                FluidStack drained = source.drain(new FluidStack(source.getFluid().getFluid(), space),
+                        IFluidHandler.FluidAction.EXECUTE);
+                if (!drained.isEmpty()) {
+                    fuelTank.fill(drained, IFluidHandler.FluidAction.EXECUTE);
+                }
+            }
+        }
+        // 2. take a launch vehicle from the item input hatch when the pad is empty.
+        if (controller.rocket.getStackInSlot(0).isEmpty()) {
+            for (HatchBlockEntity hatch : controller.hatchesOf(HatchKind.ITEM_INPUT)) {
+                ItemStackHandler handler = hatch.items();
+                for (int i = 0; i < handler.getSlots(); i++) {
+                    ItemStack slot = handler.getStackInSlot(i);
+                    if (slot.is(ModRegistry.LAUNCH_VEHICLE.get())) {
+                        controller.rocket.setStackInSlot(0, handler.extractItem(i, 1, false));
+                        break;
+                    }
+                }
+                if (!controller.rocket.getStackInSlot(0).isEmpty()) {
+                    break;
+                }
+            }
+        }
+        // 2b. load payload module items from the item input hatch into the docked vehicle.
+        if (!controller.rocket.getStackInSlot(0).isEmpty()) {
+            for (HatchBlockEntity hatch : controller.hatchesOf(HatchKind.ITEM_INPUT)) {
+                ItemStackHandler handler = hatch.items();
+                for (int i = 0; i < handler.getSlots(); i++) {
+                    ItemStack slot = handler.getStackInSlot(i);
+                    if (!controller.canLoadIntoRocket(slot)) {
+                        continue;
+                    }
+                    ItemStack taken = handler.extractItem(i, 1, false);
+                    if (!taken.isEmpty()) {
+                        ItemStack leftover = controller.acceptPayload(taken);
+                        if (!leftover.isEmpty()) {
+                            // The vehicle stopped accepting (should not happen after the check above);
+                            // return the module to the hatch instead of voiding it.
+                            ItemStack back = handler.insertItem(i, leftover, false);
+                            if (!back.isEmpty()) {
+                                Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 1.0,
+                                        pos.getZ() + 0.5, back);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // 3. refuel the docked launch vehicle from the pad tank.
+        ItemStack stack = controller.rocket.getStackInSlot(0);
+        if (!stack.isEmpty() && fuelTank != null && fuelTank.getFluidAmount() > 0) {
+            int capacity = Config.ROCKET_FUEL_CAPACITY.get();
+            int fuel = stack.getOrDefault(ModComponents.ROCKET_FUEL.get(), 0);
+            if (fuel < capacity) {
+                int transfer = Math.min(capacity - fuel, fuelTank.getFluidAmount());
+                if (transfer > 0) {
+                    fuelTank.drain(transfer, IFluidHandler.FluidAction.EXECUTE);
+                    stack.set(ModComponents.ROCKET_FUEL.get(), fuel + transfer);
+                    controller.rocket.setStackInSlot(0, stack);
+                }
+            }
+        }
+        // 4. countdown: abort if the vehicle or its cargo disappears, otherwise launch at the end.
+        if (controller.progress > 0) {
+            if (stack.isEmpty() || stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0) == 0) {
+                controller.progress = 0;
+                controller.maxProgress = 1;
+                controller.setChanged();
+                return;
+            }
+            controller.progress++;
+            if (controller.progress < controller.maxProgress) {
+                controller.setChanged();
+                return;
+            }
+            controller.progress = 0;
+            controller.maxProgress = 1;
+            if (controller.energy.getEnergyStored() >= LAUNCH_COST
+                    && SpaceStationHelper.check(level, stack) == SpaceStationHelper.LaunchResult.OK) {
+                int cargoCode = stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
+                if (SpaceStationHelper.launch(level, stack) == SpaceStationHelper.LaunchResult.OK) {
+                    controller.energy.extractInternal(LAUNCH_COST, false);
+                    controller.rocket.setStackInSlot(0, stack);
+                    playLaunchEffects(controller, level);
+                    Component message = SpaceStationHelper.launchedMessage(cargoCode);
+                    for (ServerPlayer player : level.players()) {
+                        if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 48.0 * 48.0) {
+                            player.displayClientMessage(message, true);
+                        }
+                    }
+                }
+            }
+            controller.setChanged();
+            return;
+        }
+        // 5. start the countdown once the docked vehicle is loaded and everything is ready.
+        if (stack.isEmpty() || controller.energy.getEnergyStored() < LAUNCH_COST
+                || SpaceStationHelper.check(level, stack) != SpaceStationHelper.LaunchResult.OK) {
+            return;
+        }
+        controller.progress = 1;
+        controller.maxProgress = COUNTDOWN_TICKS;
+        controller.setChanged();
+    }
+
+    /** A newly loaded payload module restarts the pad countdown so all arriving modules make the flight. */
+    static void restartCountdown(ControllerBlockEntity controller) {
+        if (controller.progress > 0) {
+            controller.progress = 1;
+            controller.maxProgress = COUNTDOWN_TICKS;
+        }
+        controller.setChanged();
+    }
+
+    /**
+     * Launch pad status shown in the GUI: 0 no vehicle, 1 ready, 2 no cargo, 3 wrong dimension,
+     * 4 space station not loaded, 5 not enough fuel, 6 no station receiving module.
+     */
+    static int status(ServerLevel level, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return 0;
+        }
+        return switch (SpaceStationHelper.check(level, stack)) {
+            case OK -> 1;
+            case NO_CARGO -> 2;
+            case WRONG_DIMENSION -> 3;
+            case NO_STATION -> 4;
+            case NO_FUEL -> 5;
+            case NO_RECEIVER -> 6;
+        };
+    }
+
+    /** Smoke, flame and firework particles plus a rocket launch sound when the pad lifts off. */
+    private static void playLaunchEffects(ControllerBlockEntity controller, ServerLevel level) {
+        BlockPos pos = controller.getBlockPos();
+        double x = pos.getX() + 0.5;
+        double y = pos.getY() + 1.0;
+        double z = pos.getZ() + 0.5;
+        level.playSound(null, x, y, z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.BLOCKS, 2.0F, 0.7F);
+        for (int i = 0; i < 20; i++) {
+            double ox = (level.random.nextDouble() - 0.5) * 2.4;
+            double oz = (level.random.nextDouble() - 0.5) * 2.4;
+            double oy = level.random.nextDouble() * 3.0;
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, x + ox, y + oy, z + oz, 1, 0.0, 0.04, 0.0, 0.01);
+            level.sendParticles(ParticleTypes.FLAME, x + ox * 0.5, y + oy * 0.5, z + oz * 0.5, 1, 0.0, 0.02, 0.0, 0.005);
+        }
+        level.sendParticles(ParticleTypes.FIREWORK, x, y + 2.5, z, 24, 0.5, 0.5, 0.5, 0.08);
+    }
+}

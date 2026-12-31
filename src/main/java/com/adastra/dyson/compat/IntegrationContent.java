@@ -2,11 +2,11 @@ package com.adastra.dyson.compat;
 
 import com.adastra.dyson.AdAstraDyson;
 import com.adastra.dyson.block.HatchBlock;
-import com.adastra.dyson.blockentity.MachineBlockEntity;
 import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.multiblock.MultiblockBlueprint;
 import com.adastra.dyson.multiblock.MultiblockType;
-import com.adastra.dyson.registry.ModFluids;
+import com.adastra.dyson.recipe.MachineProcess;
+import com.adastra.dyson.recipe.ProcessTable;
 import com.adastra.dyson.registry.ModRegistry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -15,9 +15,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -27,42 +24,14 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Recipe and info-page data shared by the optional JEI and EMI integrations.
+ * Info-page and structure data shared by the optional JEI and EMI integrations.
  *
- * <p>Machine processes mirror the built-in tables in {@link MachineBlockEntity}; the info pages
- * describe controllers, hatches, pipes and tools using translation keys
- * {@code jei.ad_astra_dyson.info.<id>}.</p>
+ * <p>Machine and multiblock process recipes are no longer duplicated here: every recipe method
+ * delegates to {@link ProcessTable}, the same table the block entities execute. This class only
+ * adds the presentation-side content (info pages, structure requirement pages and the blueprint
+ * based structure recipes).</p>
  */
 public final class IntegrationContent {
-    /**
-     * One machine/structure process: inputs, outputs, and the processing time and energy draw
-     * (ticks and FE per tick, mirroring the runtime tables in MachineBlockEntity /
-     * ControllerBlockEntity) so JEI and EMI can show them on the recipe page.
-     */
-    public record MachineProcess(List<ItemStack> itemInputs, List<FluidStack> fluidInputs,
-                                 List<ItemStack> itemOutputs, List<FluidStack> fluidOutputs,
-                                 int ticks, int energyPerTick) {
-        public static MachineProcess of(List<ItemStack> itemIn, List<FluidStack> fluidIn,
-                                        List<ItemStack> itemOut, List<FluidStack> fluidOut,
-                                        int ticks, int energyPerTick) {
-            return new MachineProcess(List.copyOf(itemIn), List.copyOf(fluidIn),
-                    List.copyOf(itemOut), List.copyOf(fluidOut), ticks, energyPerTick);
-        }
-
-        /** True when this process has a positive duration and can show a stats line. */
-        public boolean hasStats() {
-            return ticks > 0;
-        }
-    }
-
-    /** Human-readable duration for a tick count: whole seconds when possible, else one decimal. */
-    public static String secondsText(int ticks) {
-        if (ticks % 20 == 0) {
-            return (ticks / 20) + "s";
-        }
-        return String.format(Locale.ROOT, "%.1fs", ticks / 20.0);
-    }
-
     public record InfoEntry(ItemLike item, String key) {
     }
 
@@ -73,123 +42,47 @@ public final class IntegrationContent {
     private IntegrationContent() {
     }
 
-    private static ItemStack stack(ItemLike item, int count) {
-        return new ItemStack(item, count);
-    }
+    // ---- process recipes (delegates to the single runtime table) ------------------------------
 
-    private static FluidStack fluid(Fluid fluid, int mb) {
-        return new FluidStack(fluid, mb);
+    /** Human-readable duration for a tick count: whole seconds when possible, else one decimal. */
+    public static String secondsText(int ticks) {
+        return MachineProcess.secondsText(ticks);
     }
 
     public static List<MachineProcess> frameCutterRecipes() {
-        // 40 ticks, 20 FE/t (MachineBlockEntity.FRAME_CUTTER_TICKS / _ENERGY).
-        return List.of(MachineProcess.of(
-                List.of(stack(ModRegistry.SPECIAL_STEEL_BLOCK.get(), 1)), List.of(),
-                List.of(stack(ModRegistry.SPECIAL_STEEL_FRAME.get(), 9)), List.of(), 40, 20));
+        return ProcessTable.frameCutterRecipes();
     }
 
     public static List<MachineProcess> lavaFurnaceRecipes() {
-        List<MachineProcess> list = new ArrayList<>();
-        for (MachineBlockEntity.MeltRecipe recipe : MachineBlockEntity.meltRecipes()) {
-            list.add(MachineProcess.of(
-                    List.of(new ItemStack(recipe.input())), List.of(),
-                    List.of(), List.of(fluid(recipe.fluid().get(), recipe.amount())),
-                    recipe.ticks(), recipe.energyPerTick()));
-        }
-        return List.copyOf(list);
+        return ProcessTable.lavaFurnaceRecipes();
     }
 
     public static List<MachineProcess> fluidTransposerRecipes() {
-        List<MachineProcess> list = new ArrayList<>();
-        // Fill: empty bucket + 1000 mB of any mod fluid -> matching bucket (20 ticks, 10 FE/t).
-        for (ModFluids.Entry entry : ModFluids.ALL.values()) {
-            list.add(MachineProcess.of(
-                    List.of(new ItemStack(Items.BUCKET)), List.of(fluid(entry.source(), 1000)),
-                    List.of(new ItemStack(entry.bucketItem())), List.of(), 20, 10));
-        }
-        // Fill: empty pipe shells -> filled pipes (40 ticks, 10 FE/t).
-        list.add(MachineProcess.of(
-                List.of(stack(ModRegistry.REDSTONE_ENERGY_PIPE_EMPTY.get(), 1)),
-                List.of(fluid(ModFluids.MOLTEN_REDSTONE.source(), 200)),
-                List.of(stack(ModRegistry.REDSTONE_ENERGY_PIPE.get(), 1)), List.of(), 40, 10));
-        list.add(MachineProcess.of(
-                List.of(stack(ModRegistry.CRYO_INFUSED_ENERGY_PIPE_EMPTY.get(), 1)),
-                List.of(fluid(ModFluids.CRYOTHEUM_SOLUTION.source(), 500)),
-                List.of(stack(ModRegistry.CRYO_INFUSED_ENERGY_PIPE.get(), 1)), List.of(), 40, 10));
-        // Empty: one of our buckets back into the tank (20 ticks, no energy).
-        for (ModFluids.Entry entry : ModFluids.ALL.values()) {
-            list.add(MachineProcess.of(
-                    List.of(new ItemStack(entry.bucketItem())), List.of(),
-                    List.of(new ItemStack(Items.BUCKET)), List.of(fluid(entry.source(), 1000)), 20, 0));
-        }
-        return List.copyOf(list);
+        return ProcessTable.fluidTransposerRecipes();
     }
 
     public static List<MachineProcess> electrolyzerRecipes() {
-        // 100 ticks, 40 FE/t.
-        List<FluidStack> outputs = List.of(
-                fluid(ModFluids.LIQUID_HYDROGEN.source(), 1000),
-                fluid(ModFluids.LIQUID_OXYGEN.source(), 1000));
-        return List.of(
-                MachineProcess.of(List.of(), List.of(fluid(Fluids.WATER, 1000)), List.of(), outputs, 100, 40),
-                MachineProcess.of(List.of(new ItemStack(Items.ICE)), List.of(), List.of(), outputs, 100, 40),
-                MachineProcess.of(List.of(new ItemStack(Items.PACKED_ICE)), List.of(), List.of(), outputs, 100, 40));
+        return ProcessTable.electrolyzerRecipes();
     }
 
     public static List<MachineProcess> frameAssemblerRecipes() {
-        // 200 ticks, 25 FE/t.
-        return List.of(MachineProcess.of(
-                List.of(stack(ModRegistry.SPECIAL_STEEL_FRAME.get(), 32),
-                        stack(ModRegistry.CRYO_INFUSED_ENERGY_PIPE.get(), 6)),
-                List.of(),
-                List.of(stack(ModRegistry.ORBITAL_FRAME_MODULE.get(), 1)), List.of(), 200, 25));
+        return ProcessTable.frameAssemblerRecipes();
     }
 
     public static List<MachineProcess> sailAssemblerRecipes() {
-        // 150 ticks, 20 FE/t.
-        return List.of(MachineProcess.of(
-                List.of(stack(ModRegistry.LIGHTWEIGHT_SAIL_FRAME.get(), 4),
-                        stack(ModRegistry.SOLAR_SAIL_MEMBRANE.get(), 4),
-                        stack(ModRegistry.SAIL_ENERGY_CORE.get(), 1)),
-                List.of(),
-                List.of(stack(ModRegistry.SOLAR_SAIL_MODULE.get(), 1)), List.of(), 150, 20));
+        return ProcessTable.sailAssemblerRecipes();
+    }
+
+    public static List<MachineProcess> fuelTowerRecipes() {
+        return ProcessTable.fuelTowerRecipes();
+    }
+
+    public static List<MachineProcess> assemblyTableRecipes() {
+        return ProcessTable.assemblyTableRecipes();
     }
 
     public static List<MachineProcess> deconstructorRecipes() {
-        // 100 ticks, 20 FE/t.
-        return List.of(
-                MachineProcess.of(
-                        List.of(stack(ModRegistry.ORBITAL_FRAME_MODULE.get(), 1)), List.of(),
-                        List.of(stack(ModRegistry.SPECIAL_STEEL_FRAME.get(), 24),
-                                stack(ModRegistry.CRYO_INFUSED_ENERGY_PIPE.get(), 4)), List.of(), 100, 20),
-                MachineProcess.of(
-                        List.of(stack(ModRegistry.SOLAR_SAIL_MODULE.get(), 1)), List.of(),
-                        List.of(stack(ModRegistry.LIGHTWEIGHT_SAIL_FRAME.get(), 2),
-                                stack(ModRegistry.SOLAR_SAIL_MEMBRANE.get(), 2)), List.of(), 100, 20));
-    }
-
-    /** Fuel synthesis tower: 1000 mB liquid hydrogen + 1000 mB liquid oxygen + 1 desh powder -> 2000 mB rocket fuel (200 ticks, 50 FE/t). */
-    public static List<MachineProcess> fuelTowerRecipes() {
-        return List.of(MachineProcess.of(
-                List.of(stack(ModRegistry.DESH_POWDER.get(), 1)),
-                List.of(fluid(ModFluids.LIQUID_HYDROGEN.source(), 1000),
-                        fluid(ModFluids.LIQUID_OXYGEN.source(), 1000)),
-                List.of(),
-                List.of(fluid(ModFluids.ROCKET_FUEL.source(), 2000)), 200, 50));
-    }
-
-    /** Advanced engineer assembly table: builds one launch vehicle from frames, glass, ingots and a control core (400 ticks, 50 FE/t). */
-    public static List<MachineProcess> assemblyTableRecipes() {
-        return List.of(MachineProcess.of(
-                List.of(stack(ModRegistry.SPECIAL_STEEL_FRAME.get(), 6),
-                        stack(ModRegistry.HARDENED_GLASS.get(), 4),
-                        stack(ModRegistry.ELECTRUM_INGOT.get(), 4),
-                        stack(ModRegistry.ENDER_INGOT.get(), 2),
-                        stack(ModRegistry.CRYO_INFUSED_ENERGY_PIPE.get(), 2),
-                        stack(ModRegistry.ROCKET_CONTROL_CORE_ASSEMBLY_STATION.get(), 1)),
-                List.of(),
-                List.of(stack(ModRegistry.LAUNCH_VEHICLE.get(), 1)),
-                List.of(), 400, 50));
+        return ProcessTable.deconstructorRecipes();
     }
 
     /**
@@ -197,18 +90,10 @@ public final class IntegrationContent {
      * that builds the structure itself. Structures without an item/fluid recipe return an empty list.
      */
     public static List<MachineProcess> structureProcesses(MultiblockType type) {
-        if (type == null) {
-            return List.of();
-        }
-        return switch (type.kind) {
-            case FRAME_ASSEMBLER -> frameAssemblerRecipes();
-            case SAIL_ASSEMBLER -> sailAssemblerRecipes();
-            case FUEL_TOWER -> fuelTowerRecipes();
-            case ASSEMBLY_TABLE -> assemblyTableRecipes();
-            case DECONSTRUCTOR -> deconstructorRecipes();
-            default -> List.of();
-        };
+        return ProcessTable.structureProcesses(type);
     }
+
+    // ---- info pages -------------------------------------------------------------------------
 
     private static String key(String id) {
         return "jei.ad_astra_dyson.info." + id;

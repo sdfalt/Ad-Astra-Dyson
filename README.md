@@ -252,16 +252,54 @@ M0 骨架记录保留在 [docs/M0_REPORT.md](docs/M0_REPORT.md)。
   带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.019s)!`、无 ERROR；`PackedData` 往返测试全部通过。
   客户端实机观感（FE 条悬停数值、英文校验提示、拖拽填充仍正常）待玩家确认。
 
+## P1 修复记录（2026-12-31）
+
+第二轮工程化打磨，处理接手复查中的 4 项 P1 问题（不改数据包、注册名或存档格式；NBT 键与网络载荷字段保持不变）：
+
+- **拆分上帝类（控制器与单方块机器）**：
+  - 新增 `ControllerLogic` 接口与 8 个实现：`AssemblerLogic`（框架组装机 / 太阳帆组装机 / 装配台共用）、
+    `FuelTowerLogic`、`DeconstructorLogic`、`LaserReceiverLogic`、`StationReceiverLogic`、`LaunchMatrixLogic`、
+    `LaunchPadLogic`、`TurntableLogic`。`ControllerBlockEntity` 只保留结构校验、索引、能量/物品/流体槽、持久化、
+    GUI 数据与玩家交互，1617 → 1054 行。
+  - 新增 `MachineLogic` 接口与 5 个实现：`FrameCutterLogic`、`LavaFurnaceLogic`、`FluidTransposerLogic`、
+    `ElectrolyzerLogic`、`CrusherLogic`。`MachineBlockEntity` 只保留共享状态、能力、菜单与持久化，844 → 475 行。
+- **配方单一数据源**：新增 `recipe/MachineProcess`（数据记录）与 `recipe/ProcessTable`（全部机器/多方块工艺的
+  耗时、FE/t、输入输出与配方 id）。控制器/机器的运行逻辑、`IntegrationContent`、`RecipeFill`、JEI/EMI 现在读同一张表
+  （此前同一组数值在方块实体字面量、`IntegrationContent` 副本与 JEI/EMI 文案里各写一份）。顺带修正由此暴露的一处不一致：
+  流体转置机“倒空桶”原先在进度期间按 10 FE/t 扣电，而配方页写的是 20 tick / 0 FE/t，现在运行时按 0 FE/t 执行，与配方页一致。
+- **JEI/EMI 共享布局**：新增 `compat/ProcessLayout`（槽位间距、行 y、箭头/输出列偏移、按配方动态算宽度、耗时能耗文案），
+  JEI 的 `ProcessCategory`/`CrusherCategory` 与 EMI 的 `ProcessEmiRecipe` 共用，删除两边各一份的宽度公式；
+  粉碎机 40 tick / 20 FE/t 改读 `ProcessTable.CRUSHER_TICKS` / `CRUSHER_ENERGY`。
+- **静态全局索引改为按服务器生命周期管理**：新增 `world/ControllerIndex`（按 `MinecraftServer` 弱引用持有）：
+  转台改为按 7×7 足印 49 格哈希索引（原实现每次查询遍历整个维度的转台）、接口仓与空间站接收器按维度索引、
+  强加载区块引用计数统一在此维护；服务器停止时丢弃，维度卸载时清理（`ModServerEvents` 新增 `LevelEvent.Unload` 处理）。
+  `EnergyNetwork` 的每 tick 状态同样改为按服务器持有，并在服务器停止与维度卸载时清理（此前 `EnergyNetwork` 的状态从未清理）。
+- **版本控制、可重复自检与构建可移植性**：
+  - 初始化 git 仓库（基线提交 `fa0af1e`：v0.21.0-m1 + P0 修复）；`.gitignore` 增加 `__pycache__/`、`*.pyc`。
+  - 新增 `src/test/java/com/adastra/dyson/SelfTest.java` 与 Gradle 任务 `selfTest`（纯 Java、无 JUnit 依赖，
+    `build`/`check` 自动执行）：覆盖 `PackedData` 16 位往返（16 个边界值）、太阳环 4 阶段状态机与 21 亿预算、
+    `MachineProcess` 耗时文案、`ProcessLayout` 布局数值、中英文语言键集合一致且 Java 中引用的每个
+    `gui./jei.ad_astra_dyson.*` 字面键都存在；当前 65 项检查全部通过。
+  - `build.gradle` 的本地 Maven 镜像不再写死：`-PlocalMavenMirror=...` 或环境变量 `LOCAL_MAVEN_MIRROR` 覆盖，
+    默认仍为 `E:/workspace/m2seed`，目录不存在时不重定向；`gradle.properties` 移除写死的
+    `org.gradle.java.home=D:\java1`，改由 `JAVA_HOME` 提供 JDK 21。
+- **验证**：`./gradlew selfTest --offline` 65/65 通过；`./gradlew build --offline` 通过（含 selfTest，
+  jar 1,003,928 字节）；带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.634s)!`、无 ERROR/异常。
+  服务端启动已加载新的逻辑类与网络注册；实机玩法回归（机器/控制器工艺、转台路由、跨维度强加载、JEI/EMI 页面）仍待玩家确认。
+
 ## 构建
 
 ```bash
-export JAVA_HOME="D:\\java1"
+export JAVA_HOME="D:\\java1"          # 任意 JDK 21 即可
 export GRADLE_USER_HOME="/e/workspace/gh"
-./gradlew build --offline
+./gradlew build --offline             # 编译 + 打包 + 运行 selfTest 自检
+./gradlew selfTest --offline          # 只跑自检（PackedData / 太阳环 / 布局 / 语言键）
+./gradlew runServer --offline         # 服务端冒烟（需要把 4 个前置放进 run/server/mods）
 ```
 
-离线环境依赖 `E:/workspace/m2seed` 本地 Maven 镜像（`build.gradle` 已将
-`maven.neoforged.net` 重定向过去）。服务端冒烟测试：`./gradlew runServer --offline`。
+离线环境默认使用 `E:/workspace/m2seed` 本地 Maven 镜像（`build.gradle` 把 `maven.neoforged.net` 重定向过去）；
+镜像在别处时用 `-PlocalMavenMirror=/path/to/mirror` 或环境变量 `LOCAL_MAVEN_MIRROR` 覆盖。
+JDK 21 由 `JAVA_HOME` 提供（`gradle.properties` 里写死的 `org.gradle.java.home` 已移除）。
 
 ## 多人测试服
 
@@ -292,7 +330,9 @@ export GRADLE_USER_HOME="/e/workspace/gh"
   （Jade 未接入管道信息）；拆掉管道时缓存里的能量直接吞掉（已确认为预期行为，不做返还）。
 - **旧存档升级未做全面迁移测试**：本轮已确认燃料塔补仓重建、发射矩阵补流体仓、发射台/空间站接收保留旧物品输出仓均可正常成型；
   其余新增方块/结构对更早旧存档的批量加载与数据兼容仍未逐一测试。
-- **没有固化的自动化测试**：目前靠临时服务端自检脚本（跑完即删）验证，尚未整理成可重复运行的 gametest/单元测试。
+- **自动化测试只覆盖纯逻辑**：`./gradlew selfTest` 已固化 65 项检查（`PackedData` 往返、太阳环阶段/预算、
+  布局数值、中英文键一致性与引用检查），但方块实体、多方块成型、载荷路由、能量网络与 JEI/EMI 页面仍靠实机或临时服务端脚本验证，
+  尚无 gametest。
 - **语言只有中/英**：其他语言的物品名会回落英文。
 - 模组声明 Ad Astra 为必需前置，单独安装本模组无法启动（符合附属模组定位）；
   `c:` 钢/戴斯标签由 Ad Astra 提供，本模组不再写入空的标签覆盖文件。
@@ -301,6 +341,7 @@ export GRADLE_USER_HOME="/e/workspace/gh"
 
 ```text
 src/main/java/com/adastra/dyson/        模组入口、注册表、方块/方块实体、多方块、能量网络、世界数据
+src/test/java/com/adastra/dyson/        SelfTest 自检（./gradlew selfTest，无 JUnit 依赖）
 src/main/resources/                      META-INF、语言、模型、配方、标签、世界生成、空间站维度
 tools/generate_data.py                   M0 数据与注册代码生成器
 tools/gen_m1.py                          M1 新增/替换资源生成器

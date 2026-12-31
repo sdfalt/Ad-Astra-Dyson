@@ -5,6 +5,7 @@ import com.adastra.dyson.menu.GuiLayout;
 import com.adastra.dyson.menu.MachineMenu;
 import com.adastra.dyson.menu.PackedData;
 import com.adastra.dyson.recipe.CrushingRecipe;
+import com.adastra.dyson.recipe.ProcessTable;
 import com.adastra.dyson.registry.ModBlockEntities;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.registry.ModRegistry;
@@ -23,7 +24,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -45,69 +45,21 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 /**
- * Block entity for the five single-block machines:
- * frame cutting machine, lava furnace (melter), fluid transposer (filler) and electrolyzer.
+ * Block entity for the five single-block machines: frame cutting machine, lava furnace (melter),
+ * fluid transposer (filler), electrolyzer and crusher.
+ *
+ * <p>This class owns the shared machine state (items, energy, tanks, progress, persistence,
+ * capabilities, menu and right-click handling). Per-kind ticking lives in the {@link MachineLogic}
+ * implementations ({@code FrameCutterLogic}, {@code LavaFurnaceLogic}, {@code FluidTransposerLogic},
+ * {@code ElectrolyzerLogic}, {@code CrusherLogic}); every recipe number comes from
+ * {@link ProcessTable}, which is also what JEI/EMI display.</p>
  */
 public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     public static final int ENERGY_CAPACITY = 50_000;
     public static final int ENERGY_RECEIVE = 2_000;
-
-    // ---- recipe tables -------------------------------------------------------------
-    public record MeltRecipe(Item input, Supplier<Fluid> fluid, int amount, int ticks, int energyPerTick) {
-    }
-
-    public record FillRecipe(Predicate<ItemStack> input, Predicate<FluidStack> fluid, int amount,
-                             Supplier<Item> output, int ticks, int energyPerTick) {
-    }
-
-    private static List<MeltRecipe> meltRecipes;
-
-    public static List<MeltRecipe> meltRecipes() {
-        if (meltRecipes == null) {
-            meltRecipes = List.of(
-                    new MeltRecipe(Items.REDSTONE_BLOCK, () -> ModFluids.MOLTEN_REDSTONE.source(), 900, 100, 20),
-                    new MeltRecipe(Items.ENDER_PEARL, () -> ModFluids.RESONANT_ENDER.source(), 250, 100, 20),
-                    new MeltRecipe(ModRegistry.CRYOTHEUM_POWDER.get(), () -> ModFluids.CRYOTHEUM_SOLUTION.source(), 500, 80, 20),
-                    new MeltRecipe(ModRegistry.CRYOTHEUM.get(), () -> ModFluids.SUPERCOLD_CRYOTHEUM.source(), 1000, 100, 20));
-        }
-        return meltRecipes;
-    }
-
-    private static List<FillRecipe> fillRecipes;
-
-    public static List<FillRecipe> fillRecipes() {
-        if (fillRecipes == null) {
-            List<FillRecipe> list = new java.util.ArrayList<>();
-            // Empty bucket + 1000 mB of any mod fluid -> the matching bucket.
-            addBucketRecipe(list, () -> ModFluids.MOLTEN_REDSTONE);
-            addBucketRecipe(list, () -> ModFluids.RESONANT_ENDER);
-            addBucketRecipe(list, () -> ModFluids.CRYOTHEUM_SOLUTION);
-            addBucketRecipe(list, () -> ModFluids.SUPERCOLD_CRYOTHEUM);
-            addBucketRecipe(list, () -> ModFluids.LIQUID_HYDROGEN);
-            addBucketRecipe(list, () -> ModFluids.LIQUID_OXYGEN);
-            addBucketRecipe(list, () -> ModFluids.ROCKET_FUEL);
-            // Empty pipe shells + molten fluid -> filled pipes.
-            list.add(new FillRecipe(s -> s.is(ModRegistry.REDSTONE_ENERGY_PIPE_EMPTY.get().asItem()),
-                    f -> f.getFluid() == ModFluids.MOLTEN_REDSTONE.source(), 200,
-                    () -> ModRegistry.REDSTONE_ENERGY_PIPE.get().asItem(), 40, 10));
-            list.add(new FillRecipe(s -> s.is(ModRegistry.CRYO_INFUSED_ENERGY_PIPE_EMPTY.get().asItem()),
-                    f -> f.getFluid() == ModFluids.CRYOTHEUM_SOLUTION.source()
-                            || f.getFluid() == ModFluids.SUPERCOLD_CRYOTHEUM.source(), 500,
-                    () -> ModRegistry.CRYO_INFUSED_ENERGY_PIPE.get().asItem(), 40, 10));
-            fillRecipes = List.copyOf(list);
-        }
-        return fillRecipes;
-    }
-
-    private static void addBucketRecipe(List<FillRecipe> list, Supplier<ModFluids.Entry> entry) {
-        list.add(new FillRecipe(s -> s.is(Items.BUCKET), f -> f.getFluid() == entry.get().source(), 1000,
-                () -> entry.get().bucketItem(), 20, 10));
-    }
 
     /** First crushing recipe (data-driven {@code ad_astra_dyson:crushing}) whose ingredient matches the stack. */
     @Nullable
@@ -128,13 +80,13 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
         if (stack.isEmpty()) {
             return false;
         }
-        for (FillRecipe recipe : fillRecipes()) {
-            if (recipe.input().test(stack)) {
+        for (ProcessTable.FillRecipe recipe : ProcessTable.fillRecipes()) {
+            if (recipe.matchesInput(stack)) {
                 return true;
             }
         }
-        for (ModFluids.Entry entry : ModFluids.ALL.values()) {
-            if (stack.is(entry.bucketItem())) {
+        for (var empty : ProcessTable.emptyRecipes()) {
+            if (stack.is(empty.itemInputs().get(0).getItem())) {
                 return true;
             }
         }
@@ -143,7 +95,8 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
 
     // ---- state ---------------------------------------------------------------------
     private final MachineBlock.Kind kind;
-    private final ItemStackHandler items = new ItemStackHandler(2) {
+    private final MachineLogic logic;
+    final ItemStackHandler items = new ItemStackHandler(2) {
         @Override
         protected void onContentsChanged(int slot) {
             setChanged();
@@ -154,25 +107,32 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
             return slot == 0;
         }
     };
-    private final ModEnergyStorage energy = new ModEnergyStorage(ENERGY_CAPACITY, ENERGY_RECEIVE, ENERGY_RECEIVE)
+    final ModEnergyStorage energy = new ModEnergyStorage(ENERGY_CAPACITY, ENERGY_RECEIVE, ENERGY_RECEIVE)
             .external(true, false)
             .onChange(this::setChanged);
-    private FluidTank tankA;
-    private FluidTank tankB;
-    private FluidTank tankC;
-    private int progress;
-    private int maxProgress = 1;
-    private int activeMelt = -1;
-    private int activeFill = -1;
-    private boolean activeEmpty = false;
-    private int pendingFluidAmount;
-    private Fluid pendingFluid;
-    private ItemStack pendingOutput = ItemStack.EMPTY;
-    private ItemStack crushResult = ItemStack.EMPTY;
+    FluidTank tankA;
+    FluidTank tankB;
+    FluidTank tankC;
+    int progress;
+    int maxProgress = 1;
+    int activeMelt = -1;
+    int activeFill = -1;
+    boolean activeEmpty = false;
+    int pendingFluidAmount;
+    Fluid pendingFluid;
+    ItemStack pendingOutput = ItemStack.EMPTY;
+    ItemStack crushResult = ItemStack.EMPTY;
 
     public MachineBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.MACHINE.get(), pos, state);
         this.kind = state.getBlock() instanceof MachineBlock machine ? machine.kind() : MachineBlock.Kind.FRAME_CUTTER;
+        this.logic = switch (kind) {
+            case FRAME_CUTTER -> new FrameCutterLogic();
+            case LAVA_FURNACE -> new LavaFurnaceLogic();
+            case FLUID_TRANSPOSER -> new FluidTransposerLogic();
+            case ELECTROLYZER -> new ElectrolyzerLogic();
+            case CRUSHER -> new CrusherLogic();
+        };
         initTanks();
     }
 
@@ -298,16 +258,11 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
         if (level == null || level.isClientSide) {
             return;
         }
-        switch (kind) {
-            case FRAME_CUTTER -> tickFrameCutter();
-            case LAVA_FURNACE -> tickLavaFurnace();
-            case FLUID_TRANSPOSER -> tickTransposer();
-            case ELECTROLYZER -> tickElectrolyzer();
-            case CRUSHER -> tickCrusher();
-        }
+        logic.tick(this);
     }
 
-    private void pushOutputItems() {
+    /** Pushes the output slot's stack into adjacent inventories. */
+    void pushOutputItems() {
         ItemStack out = items.getStackInSlot(1);
         if (!out.isEmpty()) {
             ItemStack remaining = MachineUtil.insertIntoNeighbors(level, worldPosition, out);
@@ -317,198 +272,8 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
         }
     }
 
-    private static final int FRAME_CUTTER_TICKS = 40;
-    private static final int FRAME_CUTTER_ENERGY = 20;
-
-    private void tickFrameCutter() {
-        pushOutputItems();
-        if (progress > 0) {
-            if (energy.extractInternal(FRAME_CUTTER_ENERGY, true) < FRAME_CUTTER_ENERGY) {
-                return;
-            }
-            if (progress + 1 >= maxProgress && !canAcceptFrameOutput()) {
-                return;
-            }
-            energy.extractInternal(FRAME_CUTTER_ENERGY, false);
-            progress++;
-            if (progress >= maxProgress) {
-                progress = 0;
-                maxProgress = 1;
-                addFrameOutput();
-            }
-            setChanged();
-        } else {
-            ItemStack in = items.getStackInSlot(0);
-            if (in.is(ModRegistry.SPECIAL_STEEL_BLOCK.get().asItem()) && canAcceptFrameOutput()
-                    && energy.extractInternal(FRAME_CUTTER_ENERGY, true) >= FRAME_CUTTER_ENERGY) {
-                items.extractItem(0, 1, false);
-                energy.extractInternal(FRAME_CUTTER_ENERGY, false);
-                progress = 1;
-                maxProgress = FRAME_CUTTER_TICKS;
-                setChanged();
-            }
-        }
-    }
-
-    private boolean canAcceptFrameOutput() {
-        ItemStack out = items.getStackInSlot(1);
-        ItemStack result = new ItemStack(ModRegistry.SPECIAL_STEEL_FRAME.get(), 9);
-        return out.isEmpty() || (ItemStack.isSameItemSameComponents(out, result) && out.getCount() + 9 <= 64);
-    }
-
-    private void addFrameOutput() {
-        ItemStack out = items.getStackInSlot(1);
-        if (out.isEmpty()) {
-            items.setStackInSlot(1, new ItemStack(ModRegistry.SPECIAL_STEEL_FRAME.get(), 9));
-        } else {
-            out.grow(9);
-            items.setStackInSlot(1, out);
-        }
-    }
-
-    private static final int CRUSHER_TICKS = 40;
-    private static final int CRUSHER_ENERGY = 20;
-
-    private void tickCrusher() {
-        pushOutputItems();
-        if (progress > 0) {
-            if (energy.extractInternal(CRUSHER_ENERGY, true) < CRUSHER_ENERGY) {
-                return;
-            }
-            if (progress + 1 >= maxProgress && !canAcceptCrushOutput(crushResult)) {
-                return;
-            }
-            energy.extractInternal(CRUSHER_ENERGY, false);
-            progress++;
-            if (progress >= maxProgress) {
-                progress = 0;
-                maxProgress = 1;
-                addCrushOutput();
-            }
-            setChanged();
-            return;
-        }
-        if (!crushResult.isEmpty()) {
-            // A finished powder left over from an interrupted tick (e.g. output blocked at completion).
-            if (canAcceptCrushOutput(crushResult)) {
-                addCrushOutput();
-                setChanged();
-            }
-            return;
-        }
-        ItemStack in = items.getStackInSlot(0);
-        if (in.isEmpty()) {
-            return;
-        }
-        CrushingRecipe recipe = findCrushingRecipe(level, in);
-        if (recipe == null) {
-            return;
-        }
-        ItemStack result = recipe.result().copy();
-        if (!canAcceptCrushOutput(result)) {
-            return;
-        }
-        if (energy.extractInternal(CRUSHER_ENERGY, true) < CRUSHER_ENERGY) {
-            return;
-        }
-        items.extractItem(0, 1, false);
-        energy.extractInternal(CRUSHER_ENERGY, false);
-        crushResult = result;
-        progress = 1;
-        maxProgress = CRUSHER_TICKS;
-        setChanged();
-    }
-
-    private boolean canAcceptCrushOutput(ItemStack result) {
-        if (result.isEmpty()) {
-            return false;
-        }
-        ItemStack out = items.getStackInSlot(1);
-        return out.isEmpty() || (ItemStack.isSameItemSameComponents(out, result)
-                && out.getCount() + result.getCount() <= 64);
-    }
-
-    private void addCrushOutput() {
-        if (crushResult.isEmpty()) {
-            return;
-        }
-        ItemStack out = items.getStackInSlot(1);
-        if (out.isEmpty()) {
-            items.setStackInSlot(1, crushResult.copy());
-        } else {
-            out.grow(crushResult.getCount());
-            items.setStackInSlot(1, out);
-        }
-        crushResult = ItemStack.EMPTY;
-    }
-
-    private void tickLavaFurnace() {
-        // Push produced fluid to neighbours.
-        if (tankA.getFluidAmount() > 0) {
-            FluidStack left = MachineUtil.pushFluidToNeighbors(level, worldPosition, tankA.getFluid().copy());
-            int moved = tankA.getFluidAmount() - left.getAmount();
-            if (moved > 0) {
-                tankA.drain(moved, IFluidHandler.FluidAction.EXECUTE);
-            }
-        }
-        if (progress > 0 && activeMelt >= 0) {
-            MeltRecipe recipe = meltRecipes().get(activeMelt);
-            if (energy.extractInternal(recipe.energyPerTick(), true) < recipe.energyPerTick()) {
-                return;
-            }
-            energy.extractInternal(recipe.energyPerTick(), false);
-            progress++;
-            if (progress >= maxProgress) {
-                FluidStack out = new FluidStack(recipe.fluid().get(), recipe.amount());
-                int filled = tankA.fill(out, IFluidHandler.FluidAction.EXECUTE);
-                if (filled < recipe.amount()) {
-                    // Should not happen because room was checked when starting; keep remainder as pending.
-                    pendingFluid = recipe.fluid().get();
-                    pendingFluidAmount = recipe.amount() - filled;
-                }
-                progress = 0;
-                activeMelt = -1;
-                maxProgress = 1;
-            }
-            setChanged();
-            return;
-        }
-        if (pendingFluid != null && pendingFluidAmount > 0) {
-            int filled = tankA.fill(new FluidStack(pendingFluid, pendingFluidAmount), IFluidHandler.FluidAction.EXECUTE);
-            pendingFluidAmount -= filled;
-            if (pendingFluidAmount <= 0) {
-                pendingFluid = null;
-            }
-            setChanged();
-        }
-        ItemStack in = items.getStackInSlot(0);
-        if (in.isEmpty()) {
-            return;
-        }
-        List<MeltRecipe> recipes = meltRecipes();
-        for (int i = 0; i < recipes.size(); i++) {
-            MeltRecipe recipe = recipes.get(i);
-            if (!in.is(recipe.input())) {
-                continue;
-            }
-            FluidStack out = new FluidStack(recipe.fluid().get(), recipe.amount());
-            if (tankA.fill(out, IFluidHandler.FluidAction.SIMULATE) < recipe.amount()) {
-                return;
-            }
-            if (energy.extractInternal(recipe.energyPerTick(), true) < recipe.energyPerTick()) {
-                return;
-            }
-            items.extractItem(0, 1, false);
-            energy.extractInternal(recipe.energyPerTick(), false);
-            activeMelt = i;
-            progress = 1;
-            maxProgress = recipe.ticks();
-            setChanged();
-            return;
-        }
-    }
-
-    private void pullFluidFromNeighbors(FluidTank tank) {
+    /** Pulls fluid from adjacent fluid handlers into the given tank. */
+    void pullFluidFromNeighbors(FluidTank tank) {
         if (tank.getFluidAmount() >= tank.getCapacity()) {
             return;
         }
@@ -518,7 +283,8 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
             if (other == null || other == tank) {
                 continue;
             }
-            FluidStack simulated = other.drain(tank.getCapacity() - tank.getFluidAmount(), IFluidHandler.FluidAction.SIMULATE);
+            FluidStack simulated = other.drain(tank.getCapacity() - tank.getFluidAmount(),
+                    IFluidHandler.FluidAction.SIMULATE);
             if (simulated.isEmpty() || !tank.isFluidValid(simulated)) {
                 continue;
             }
@@ -526,151 +292,16 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
             if (accepted <= 0) {
                 continue;
             }
-            FluidStack drained = other.drain(new FluidStack(simulated.getFluid(), accepted), IFluidHandler.FluidAction.EXECUTE);
+            FluidStack drained = other.drain(new FluidStack(simulated.getFluid(), accepted),
+                    IFluidHandler.FluidAction.EXECUTE);
             if (!drained.isEmpty()) {
                 tank.fill(drained, IFluidHandler.FluidAction.EXECUTE);
             }
         }
     }
 
-    private void tickTransposer() {
-        pushOutputItems();
-        pullFluidFromNeighbors(tankA);
-        if (progress > 0) {
-            if (energy.extractInternal(10, true) < 10) {
-                return;
-            }
-            if (progress + 1 >= maxProgress && !items.getStackInSlot(1).isEmpty()) {
-                return;
-            }
-            energy.extractInternal(10, false);
-            progress++;
-            if (progress >= maxProgress) {
-                finishTransposer();
-            }
-            setChanged();
-            return;
-        }
-        ItemStack in = items.getStackInSlot(0);
-        if (in.isEmpty() || !items.getStackInSlot(1).isEmpty()) {
-            return;
-        }
-        // Filling recipes.
-        List<FillRecipe> recipes = fillRecipes();
-        for (int i = 0; i < recipes.size(); i++) {
-            FillRecipe recipe = recipes.get(i);
-            if (!recipe.input().test(in)) {
-                continue;
-            }
-            FluidStack fluid = tankA.getFluid();
-            if (fluid.getAmount() < recipe.amount() || !recipe.fluid().test(fluid)) {
-                continue;
-            }
-            if (energy.extractInternal(recipe.energyPerTick(), true) < recipe.energyPerTick()) {
-                return;
-            }
-            items.extractItem(0, 1, false);
-            energy.extractInternal(recipe.energyPerTick(), false);
-            activeFill = i;
-            activeEmpty = false;
-            pendingOutput = new ItemStack(recipe.output().get());
-            progress = 1;
-            maxProgress = recipe.ticks();
-            setChanged();
-            return;
-        }
-        // Emptying one of our buckets back into the tank.
-        for (ModFluids.Entry entry : ModFluids.ALL.values()) {
-            if (in.is(entry.bucketItem())) {
-                FluidStack stack = new FluidStack(entry.source(), 1000);
-                if (tankA.fill(stack, IFluidHandler.FluidAction.SIMULATE) < 1000) {
-                    return;
-                }
-                items.extractItem(0, 1, false);
-                activeFill = -1;
-                activeEmpty = true;
-                pendingFluid = entry.source();
-                pendingOutput = new ItemStack(Items.BUCKET);
-                progress = 1;
-                maxProgress = 20;
-                setChanged();
-                return;
-            }
-        }
-    }
-
-    private void finishTransposer() {
-        if (activeFill >= 0) {
-            FillRecipe recipe = fillRecipes().get(activeFill);
-            tankA.drain(recipe.amount(), IFluidHandler.FluidAction.EXECUTE);
-            items.setStackInSlot(1, pendingOutput.copy());
-        } else if (activeEmpty) {
-            ModFluids.Entry entry = null;
-            for (ModFluids.Entry candidate : ModFluids.ALL.values()) {
-                if (pendingOutput.is(Items.BUCKET) && entry == null) {
-                    // Fluid type is stored in pendingFluid for emptying.
-                    if (pendingFluid != null && candidate.source() == pendingFluid) {
-                        entry = candidate;
-                    }
-                }
-            }
-            if (entry != null) {
-                tankA.fill(new FluidStack(entry.source(), 1000), IFluidHandler.FluidAction.EXECUTE);
-            }
-            items.setStackInSlot(1, new ItemStack(Items.BUCKET));
-        }
-        pendingOutput = ItemStack.EMPTY;
-        pendingFluid = null;
-        activeFill = -1;
-        activeEmpty = false;
-        progress = 0;
-        maxProgress = 1;
-        setChanged();
-    }
-
-    private void tickElectrolyzer() {
-        pullFluidFromNeighbors(tankA);
-        pushTank(tankB, 1000);
-        pushTank(tankC, 1000);
-        if (progress > 0) {
-            if (energy.extractInternal(40, true) < 40) {
-                return;
-            }
-            energy.extractInternal(40, false);
-            progress++;
-            if (progress >= maxProgress) {
-                tankB.fill(new FluidStack(ModFluids.LIQUID_HYDROGEN.source(), 1000), IFluidHandler.FluidAction.EXECUTE);
-                tankC.fill(new FluidStack(ModFluids.LIQUID_OXYGEN.source(), 1000), IFluidHandler.FluidAction.EXECUTE);
-                progress = 0;
-                maxProgress = 1;
-            }
-            setChanged();
-            return;
-        }
-        boolean water = tankA.getFluidAmount() >= 1000 && tankA.getFluid().getFluid() == Fluids.WATER;
-        ItemStack ice = items.getStackInSlot(0);
-        boolean hasIce = ice.is(Items.ICE) || ice.is(Items.PACKED_ICE);
-        if (!water && !hasIce) {
-            return;
-        }
-        if (tankB.getSpace() < 1000 || tankC.getSpace() < 1000) {
-            return;
-        }
-        if (energy.extractInternal(40, true) < 40) {
-            return;
-        }
-        if (water) {
-            tankA.drain(1000, IFluidHandler.FluidAction.EXECUTE);
-        } else {
-            items.extractItem(0, 1, false);
-        }
-        energy.extractInternal(40, false);
-        progress = 1;
-        maxProgress = 100;
-        setChanged();
-    }
-
-    private void pushTank(FluidTank tank, int max) {
+    /** Pushes up to {@code max} mB from the tank to adjacent fluid handlers. */
+    void pushTank(FluidTank tank, int max) {
         if (tank.getFluidAmount() <= 0) {
             return;
         }
@@ -708,7 +339,7 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     private static boolean isMeltInput(ItemStack stack) {
-        for (MeltRecipe recipe : meltRecipes()) {
+        for (ProcessTable.MeltRecipe recipe : ProcessTable.meltRecipes()) {
             if (stack.is(recipe.input())) {
                 return true;
             }
@@ -793,7 +424,7 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
         tag.putBoolean("ActiveEmpty", activeEmpty);
         tag.putInt("PendingAmount", pendingFluidAmount);
         if (pendingFluid != null) {
-            tag.putString("PendingFluid", net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(pendingFluid).toString());
+            tag.putString("PendingFluid", BuiltInRegistries.FLUID.getKey(pendingFluid).toString());
         }
         if (!pendingOutput.isEmpty()) {
             tag.put("PendingOutput", pendingOutput.save(registries));
@@ -826,7 +457,7 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
         activeEmpty = tag.getBoolean("ActiveEmpty");
         pendingFluidAmount = tag.getInt("PendingAmount");
         if (tag.contains("PendingFluid")) {
-            pendingFluid = net.minecraft.core.registries.BuiltInRegistries.FLUID.get(
+            pendingFluid = BuiltInRegistries.FLUID.get(
                     net.minecraft.resources.ResourceLocation.parse(tag.getString("PendingFluid")));
         }
         pendingOutput = tag.contains("PendingOutput") ? ItemStack.parseOptional(registries, tag.getCompound("PendingOutput")) : ItemStack.EMPTY;

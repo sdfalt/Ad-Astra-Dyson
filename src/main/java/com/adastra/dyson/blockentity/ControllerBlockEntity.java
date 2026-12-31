@@ -2,22 +2,22 @@ package com.adastra.dyson.blockentity;
 
 import com.adastra.dyson.Config;
 import com.adastra.dyson.block.ControllerBlock;
-import com.adastra.dyson.block.HeavyRailBlock;
 import com.adastra.dyson.menu.ControllerMenu;
 import com.adastra.dyson.menu.GuiLayout;
 import com.adastra.dyson.menu.PackedData;
 import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.multiblock.MultiblockType;
 import com.adastra.dyson.multiblock.MultiblockValidator;
+import com.adastra.dyson.network.SyncControllerStatusPayload;
+import com.adastra.dyson.recipe.ProcessTable;
 import com.adastra.dyson.registry.ModBlockEntities;
 import com.adastra.dyson.registry.ModComponents;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.registry.ModRegistry;
-import com.adastra.dyson.network.SyncControllerStatusPayload;
-import com.adastra.dyson.util.MachineUtil;
 import com.adastra.dyson.util.ModEnergyStorage;
 import com.adastra.dyson.util.PayloadHolder;
 import com.adastra.dyson.util.PayloadModules;
+import com.adastra.dyson.world.ControllerIndex;
 import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.SolarStation;
@@ -25,7 +25,6 @@ import com.adastra.dyson.world.SpaceStationHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -35,10 +34,9 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -46,15 +44,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -63,50 +57,48 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-/** Block entity behind all ten dedicated multiblock controllers. */
+/**
+ * Block entity behind all eleven dedicated multiblock controllers.
+ *
+ * <p>This class owns the shared controller state: structure validation and the per-server index,
+ * energy buffer, payload/rocket slots, fuel tanks, persistence, GUI data and player interaction.
+ * The per-kind gameplay lives in the {@link ControllerLogic} implementations
+ * ({@code AssemblerLogic}, {@code FuelTowerLogic}, {@code DeconstructorLogic},
+ * {@code LaserReceiverLogic}, {@code StationReceiverLogic}, {@code LaunchMatrixLogic},
+ * {@code LaunchPadLogic}, {@code TurntableLogic}), and every recipe number comes from
+ * {@link ProcessTable}.</p>
+ */
 public class ControllerBlockEntity extends BlockEntity implements PayloadHolder, MenuProvider {
     public static final int ENERGY_CAPACITY = 200_000;
     /** Internal buffer of the advanced laser receiver, big enough to pass 200,000,000 FE/t each tick. */
     public static final int ADVANCED_ENERGY_CAPACITY = 200_000_000;
-    private static final int FUEL_TOWER_ENERGY_PER_TICK = 50;
-    private static final int FUEL_TOWER_TICKS = 200;
     private static final int LAUNCH_ENERGY = 2_000;
-    /** FE consumed by the launch pad per launch. */
-    private static final int LAUNCH_PAD_ENERGY = 2_000;
-    /** Countdown length of the launch pad in ticks (5 seconds). */
-    private static final int LAUNCH_PAD_TICKS = 100;
-    /** Formed turntables indexed by dimension for fast footprint lookups during payload routing. */
-    private static final Map<ResourceKey<Level>, Map<BlockPos, ControllerBlockEntity>> TURNTABLES = new java.util.HashMap<>();
-    /** Orbital docking ports indexed by dimension so conveyor routing can find the owning controller. */
-    private static final Map<ResourceKey<Level>, Map<BlockPos, ControllerBlockEntity>> PORTS = new java.util.HashMap<>();
-    /** Formed space station receivers indexed by dimension so cargo launch vehicles can deliver to them. */
-    private static final Map<ResourceKey<Level>, Map<BlockPos, ControllerBlockEntity>> STATION_RECEIVERS = new java.util.HashMap<>();
-    /**
-     * Chunk force-load reference counts per dimension/chunk for formed launch pads and station
-     * receivers. They must keep ticking while the player is in another dimension (overworld pad
-     * launching while the player stands on the station, station receiver accepting cargo while the
-     * player is in the overworld), so their chunks are force-loaded while formed.
-     */
-    private static final Map<ResourceKey<Level>, Map<Long, Integer>> FORCED_CHUNKS = new java.util.HashMap<>();
 
     private final MultiblockType type;
-    private boolean formed;
+    private final ControllerLogic logic;
+    boolean formed;
     /** True while this controller holds a forced-chunk reference for its own chunk. */
     private boolean chunkForced;
+    /** Footprint cells currently published to the {@link ControllerIndex} (null when not indexed). */
+    private long[] indexedTurntableCells;
+    /** Docking ports currently published to the {@link ControllerIndex}. */
+    private List<BlockPos> indexedPorts = List.of();
     private MultiblockValidator.Reason status = MultiblockValidator.Reason.NONE;
     private int checkCooldown;
-    private int outputHintCooldown;
+    int outputHintCooldown;
     private Map<HatchKind, List<BlockPos>> hatches = new EnumMap<>(HatchKind.class);
 
     // Internal buffer: hatches charge it through receiveInternal and recipes drain it through
     // extractInternal. External access is disabled because controllers are not energy endpoints.
-    private final ModEnergyStorage energy;
-    private final ItemStackHandler payload = new ItemStackHandler(1) {
+    final ModEnergyStorage energy;
+    final ItemStackHandler payload = new ItemStackHandler(1) {
         @Override
         protected void onContentsChanged(int slot) {
             setChanged();
@@ -123,7 +115,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         }
     };
     /** Launch vehicle docked in a launch pad (single slot, launch vehicles only). */
-    private final ItemStackHandler rocket = new ItemStackHandler(1) {
+    final ItemStackHandler rocket = new ItemStackHandler(1) {
         @Override
         protected void onContentsChanged(int slot) {
             setChanged();
@@ -140,16 +132,16 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         }
     };
 
-    private int progress;
-    private int maxProgress = 1;
-    private int activeModule = -1;
-    private ItemStack pendingOutput = ItemStack.EMPTY;
-    private final List<ItemStack> pendingOutputs = new ArrayList<>();
+    int progress;
+    int maxProgress = 1;
+    int activeModule = -1;
+    ItemStack pendingOutput = ItemStack.EMPTY;
+    final List<ItemStack> pendingOutputs = new ArrayList<>();
     /** Modules delivered by a cargo launch vehicle, waiting for the station receiver to emit them. */
-    private final java.util.ArrayDeque<ItemStack> inboundCargo = new java.util.ArrayDeque<>();
-    private FluidTank h2Tank;
-    private FluidTank o2Tank;
-    private FluidTank fuelTank;
+    final ArrayDeque<ItemStack> inboundCargo = new ArrayDeque<>();
+    FluidTank h2Tank;
+    FluidTank o2Tank;
+    FluidTank fuelTank;
     /** Turntable sides relative to controller facing: 0 = facing (back), 1 = clockwise, 2 = front (controller), 3 = counter-clockwise. */
     private int turntableInput = 2;
     private int turntableOutput = 0;
@@ -158,6 +150,18 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     public ControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CONTROLLER.get(), pos, state);
         this.type = state.getBlock() instanceof ControllerBlock controller ? controller.type() : MultiblockType.MAGLEV_TURNTABLE;
+        this.logic = switch (type.kind) {
+            case FRAME_ASSEMBLER -> new AssemblerLogic(ProcessTable::frameAssembler);
+            case SAIL_ASSEMBLER -> new AssemblerLogic(ProcessTable::sailAssembler);
+            case ASSEMBLY_TABLE -> new AssemblerLogic(ProcessTable::assemblyTable);
+            case FUEL_TOWER -> new FuelTowerLogic();
+            case DECONSTRUCTOR -> new DeconstructorLogic();
+            case LASER_RECEIVER, ADVANCED_LASER_RECEIVER -> new LaserReceiverLogic();
+            case STATION_RECEIVER -> new StationReceiverLogic();
+            case LAUNCH_MATRIX -> new LaunchMatrixLogic();
+            case LAUNCH_PAD -> new LaunchPadLogic();
+            case TURNTABLE -> new TurntableLogic();
+        };
         int capacity = type.kind == MultiblockType.Kind.ADVANCED_LASER_RECEIVER
                 ? ADVANCED_ENERGY_CAPACITY : ENERGY_CAPACITY;
         this.energy = new ModEnergyStorage(capacity, capacity, capacity)
@@ -244,94 +248,96 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     /** Formed turntable whose 7x7x1 footprint contains the given cell, or null. */
     @Nullable
     public static ControllerBlockEntity turntableContaining(Level level, BlockPos cell) {
-        Map<BlockPos, ControllerBlockEntity> map = TURNTABLES.get(level.dimension());
-        if (map == null || map.isEmpty()) {
+        ControllerBlockEntity candidate = ControllerIndex.of(level).turntableAt(level.dimension(), cell);
+        if (candidate == null || candidate.isRemoved() || !candidate.isFormed() || candidate.level != level) {
             return null;
         }
-        for (ControllerBlockEntity candidate : map.values()) {
-            if (candidate.isRemoved() || !candidate.isFormed() || candidate.level != level) {
-                continue;
-            }
-            BlockPos center = candidate.turntableCenter();
-            int dy = cell.getY() - candidate.getBlockPos().getY();
-            if (dy == 0
-                    && Math.abs(cell.getX() - center.getX()) <= 3
-                    && Math.abs(cell.getZ() - center.getZ()) <= 3) {
-                return candidate;
-            }
-        }
-        return null;
+        return candidate;
     }
 
     /** Controller owning an orbital docking port at the given position, or null. */
     @Nullable
     public static ControllerBlockEntity portOwner(Level level, BlockPos portPos) {
-        Map<BlockPos, ControllerBlockEntity> map = PORTS.get(level.dimension());
-        if (map == null) {
-            return null;
-        }
-        ControllerBlockEntity owner = map.get(portPos);
+        ControllerBlockEntity owner = ControllerIndex.of(level).portOwner(level.dimension(), portPos);
         if (owner != null && (owner.isRemoved() || !owner.isFormed() || owner.level != level)) {
             return null;
         }
         return owner;
     }
 
-    private void updateTurntableIndex() {
+    /** The 49 footprint cells of a formed turntable (7x7 at the controller's Y). */
+    private long[] turntableCells() {
+        BlockPos center = turntableCenter();
+        long[] cells = new long[49];
+        int i = 0;
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                cells[i++] = new BlockPos(center.getX() + dx, center.getY(), center.getZ() + dz).asLong();
+            }
+        }
+        return cells;
+    }
+
+    /** Publishes this controller's formed state to the per-server index, pruning it when unformed/removed. */
+    private void updateIndex() {
         if (level == null || level.isClientSide) {
             return;
         }
-        Map<BlockPos, ControllerBlockEntity> map = TURNTABLES.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>());
-        if (type.kind == MultiblockType.Kind.TURNTABLE && formed && !isRemoved()) {
-            map.put(worldPosition, this);
-        } else {
-            map.remove(worldPosition);
-        }
-        Map<BlockPos, ControllerBlockEntity> ports = PORTS.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>());
-        ports.values().removeIf(owner -> owner == this);
-        if (formed && !isRemoved()) {
-            for (BlockPos port : hatches.getOrDefault(HatchKind.ORBITAL_DOCKING_PORT, List.of())) {
-                ports.put(port, this);
+        ControllerIndex index = ControllerIndex.of(level);
+        ResourceKey<Level> dimension = level.dimension();
+        boolean active = formed && !isRemoved();
+
+        long[] cells = active && type.kind == MultiblockType.Kind.TURNTABLE ? turntableCells() : null;
+        if (!Arrays.equals(cells, indexedTurntableCells)) {
+            if (indexedTurntableCells != null) {
+                index.removeTurntableCells(dimension, indexedTurntableCells, this);
             }
+            if (cells != null) {
+                index.putTurntableCells(dimension, cells, this);
+            }
+            indexedTurntableCells = cells;
         }
-        Map<BlockPos, ControllerBlockEntity> receivers = STATION_RECEIVERS.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>());
-        if (type.kind == MultiblockType.Kind.STATION_RECEIVER && formed && !isRemoved()) {
-            receivers.put(worldPosition, this);
+
+        List<BlockPos> ports = active ? portPositions() : List.of();
+        if (!ports.equals(indexedPorts)) {
+            index.setPorts(dimension, this, ports);
+            indexedPorts = ports.isEmpty() ? List.of() : List.copyOf(ports);
+        }
+
+        if (active && type.kind == MultiblockType.Kind.STATION_RECEIVER) {
+            index.putStationReceiver(dimension, this);
         } else {
-            receivers.remove(worldPosition);
+            index.removeStationReceiver(dimension, worldPosition);
         }
     }
 
-    private void removeTurntableIndex() {
+    /** Removes this controller from every index (called when the block entity is removed). */
+    private void removeIndex() {
         if (level == null) {
             return;
         }
-        Map<BlockPos, ControllerBlockEntity> map = TURNTABLES.get(level.dimension());
-        if (map != null) {
-            map.remove(worldPosition, this);
+        ControllerIndex index = ControllerIndex.of(level);
+        ResourceKey<Level> dimension = level.dimension();
+        if (indexedTurntableCells != null) {
+            index.removeTurntableCells(dimension, indexedTurntableCells, this);
+            indexedTurntableCells = null;
         }
-        Map<BlockPos, ControllerBlockEntity> ports = PORTS.get(level.dimension());
-        if (ports != null) {
-            ports.values().removeIf(owner -> owner == this);
+        if (!indexedPorts.isEmpty()) {
+            index.setPorts(dimension, this, List.of());
+            indexedPorts = List.of();
         }
-        Map<BlockPos, ControllerBlockEntity> receivers = STATION_RECEIVERS.get(level.dimension());
-        if (receivers != null) {
-            receivers.remove(worldPosition, this);
-        }
+        index.removeStationReceiver(dimension, worldPosition);
     }
 
-    /** Clears the turntable, port and station receiver indexes when the server stops. */
-    public static void clearTurntableIndex() {
-        TURNTABLES.clear();
-        PORTS.clear();
-        STATION_RECEIVERS.clear();
-        FORCED_CHUNKS.clear();
+    /** Drops the per-server controller indexes when the server stops. */
+    public static void clearIndexes(MinecraftServer server) {
+        ControllerIndex.discard(server);
     }
 
     /**
      * Keeps the chunk of a formed launch pad / station receiver force-loaded (entity-ticking) so
      * the cross-dimension cargo launch keeps working while no player is nearby. Reference counted
-     * per chunk because several controllers can share a chunk.
+     * per chunk (in {@link ControllerIndex}) because several controllers can share a chunk.
      */
     private void updateChunkForce(ServerLevel level) {
         boolean want = formed && (type.kind == MultiblockType.Kind.LAUNCH_PAD
@@ -339,37 +345,20 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         if (want == chunkForced) {
             return;
         }
-        long chunkKey = ChunkPos.asLong(worldPosition);
-        Map<Long, Integer> counts = FORCED_CHUNKS.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>());
-        int chunkX = worldPosition.getX() >> 4;
-        int chunkZ = worldPosition.getZ() >> 4;
+        ControllerIndex index = ControllerIndex.of(level);
         if (want) {
             chunkForced = true;
-            int next = counts.getOrDefault(chunkKey, 0) + 1;
-            counts.put(chunkKey, next);
-            if (next == 1) {
-                level.setChunkForced(chunkX, chunkZ, true);
-            }
+            index.acquireForcedChunk(level, worldPosition);
         } else {
             chunkForced = false;
-            int next = counts.getOrDefault(chunkKey, 0) - 1;
-            if (next <= 0) {
-                counts.remove(chunkKey);
-                level.setChunkForced(chunkX, chunkZ, false);
-            } else {
-                counts.put(chunkKey, next);
-            }
+            index.releaseForcedChunk(level, worldPosition);
         }
     }
 
     /** First formed space station receiver in the given level, or null when none is built. */
     @Nullable
     public static ControllerBlockEntity findStationReceiver(ServerLevel station) {
-        Map<BlockPos, ControllerBlockEntity> map = STATION_RECEIVERS.get(station.dimension());
-        if (map == null || map.isEmpty()) {
-            return null;
-        }
-        for (ControllerBlockEntity candidate : map.values()) {
+        for (ControllerBlockEntity candidate : ControllerIndex.of(station).stationReceivers(station.dimension())) {
             if (candidate != null && !candidate.isRemoved() && candidate.isFormed()
                     && candidate.type.kind == MultiblockType.Kind.STATION_RECEIVER && candidate.level == station) {
                 return candidate;
@@ -389,7 +378,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
 
     @Override
     public void setRemoved() {
-        removeTurntableIndex();
+        removeIndex();
         super.setRemoved();
     }
 
@@ -441,11 +430,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
 
     /** A newly loaded payload module restarts the pad countdown so all arriving modules make the flight. */
     private void onLaunchPadCargoLoaded() {
-        if (progress > 0) {
-            progress = 1;
-            maxProgress = LAUNCH_PAD_TICKS;
-        }
-        setChanged();
+        LaunchPadLogic.restartCountdown(this);
     }
 
     // ---- payload ---------------------------------------------------------------------
@@ -564,7 +549,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         formed = match.formed;
         status = match.reason;
         hatches = match.hatches;
-        updateTurntableIndex();
+        updateIndex();
         updateChunkForce(level);
         if (changed) {
             setChanged();
@@ -602,7 +587,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    private List<HatchBlockEntity> hatchesOf(HatchKind kind) {
+    List<HatchBlockEntity> hatchesOf(HatchKind kind) {
         List<HatchBlockEntity> result = new ArrayList<>();
         if (level == null) {
             return result;
@@ -615,27 +600,25 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return result;
     }
 
-    private void pullEnergy() {
+    void pullEnergy() {
         int room = energy.getMaxEnergyStored() - energy.getEnergyStored();
         if (room <= 0) {
             return;
         }
-        for (HatchKind kind : List.of(HatchKind.ENERGY_INPUT)) {
-            for (HatchBlockEntity hatch : hatchesOf(kind)) {
-                if (room <= 0) {
-                    return;
-                }
-                int available = hatch.energy().extractInternal(room, true);
-                if (available > 0) {
-                    int extracted = hatch.energy().extractInternal(available, false);
-                    room -= energy.receiveInternal(extracted, false);
-                }
+        for (HatchBlockEntity hatch : hatchesOf(HatchKind.ENERGY_INPUT)) {
+            if (room <= 0) {
+                return;
+            }
+            int available = hatch.energy().extractInternal(room, true);
+            if (available > 0) {
+                int extracted = hatch.energy().extractInternal(available, false);
+                room -= energy.receiveInternal(extracted, false);
             }
         }
     }
 
     // ---- item helpers -------------------------------------------------------------------
-    private boolean hasInputs(List<ItemStack> required) {
+    boolean hasInputs(List<ItemStack> required) {
         List<ItemStack> copies = new ArrayList<>();
         for (HatchBlockEntity hatch : hatchesOf(HatchKind.ITEM_INPUT)) {
             ItemStackHandler handler = hatch.items();
@@ -662,7 +645,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return true;
     }
 
-    private void takeInputs(List<ItemStack> required) {
+    void takeInputs(List<ItemStack> required) {
         for (ItemStack req : required) {
             int need = req.getCount();
             for (HatchBlockEntity hatch : hatchesOf(HatchKind.ITEM_INPUT)) {
@@ -682,7 +665,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         }
     }
 
-    private ItemStack pushToOutputHatches(ItemStack stack) {
+    ItemStack pushToOutputHatches(ItemStack stack) {
         if (stack.isEmpty()) {
             return stack;
         }
@@ -704,564 +687,14 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
             checkCooldown = 20;
             validate(serverLevel);
         }
-        switch (type.kind) {
-            case FRAME_ASSEMBLER -> tickAssembler(serverLevel,
-                    List.of(new ItemStack(ModRegistry.SPECIAL_STEEL_FRAME.get(), 32),
-                            new ItemStack(ModRegistry.CRYO_INFUSED_ENERGY_PIPE.get(), 6)),
-                    new ItemStack(ModRegistry.ORBITAL_FRAME_MODULE.get()), 200, 25);
-            case SAIL_ASSEMBLER -> tickAssembler(serverLevel,
-                    List.of(new ItemStack(ModRegistry.LIGHTWEIGHT_SAIL_FRAME.get(), 4),
-                            new ItemStack(ModRegistry.SOLAR_SAIL_MEMBRANE.get(), 4),
-                            new ItemStack(ModRegistry.SAIL_ENERGY_CORE.get(), 1)),
-                    new ItemStack(ModRegistry.SOLAR_SAIL_MODULE.get()), 150, 20);
-            case ASSEMBLY_TABLE -> tickAssembler(serverLevel,
-                    List.of(new ItemStack(ModRegistry.SPECIAL_STEEL_FRAME.get(), 6),
-                            new ItemStack(ModRegistry.HARDENED_GLASS.get(), 4),
-                            new ItemStack(ModRegistry.ELECTRUM_INGOT.get(), 4),
-                            new ItemStack(ModRegistry.ENDER_INGOT.get(), 2),
-                            new ItemStack(ModRegistry.CRYO_INFUSED_ENERGY_PIPE.get(), 2),
-                            new ItemStack(ModRegistry.ROCKET_CONTROL_CORE_ASSEMBLY_STATION.get(), 1)),
-                    makeRocket(), 400, 50);
-            case FUEL_TOWER -> tickFuelTower(serverLevel);
-            case DECONSTRUCTOR -> tickDeconstructor(serverLevel);
-            case LASER_RECEIVER -> tickLaserReceiver(serverLevel);
-            case ADVANCED_LASER_RECEIVER -> tickLaserReceiver(serverLevel);
-            case STATION_RECEIVER -> tickStationReceiver(serverLevel);
-            case LAUNCH_MATRIX -> tickLaunchMatrix(serverLevel);
-            case LAUNCH_PAD -> tickLaunchPad(serverLevel);
-            case TURNTABLE -> tickTurntable(serverLevel);
-        }
+        logic.tick(this, serverLevel);
     }
 
-    private ItemStack makeRocket() {
-        ItemStack rocket = new ItemStack(ModRegistry.LAUNCH_VEHICLE.get());
-        rocket.set(ModComponents.ROCKET_FUEL.get(), Config.ROCKET_FUEL_CAPACITY.get());
-        return rocket;
-    }
-
-    private void tickAssembler(ServerLevel level, List<ItemStack> inputs, ItemStack output, int ticks, int energyPerTick) {
-        if (!formed) {
-            return;
-        }
-        pullEnergy();
-        if (!pendingOutput.isEmpty()) {
-            pendingOutput = pushAssemblerOutput(level, pendingOutput);
-            if (!pendingOutput.isEmpty()) {
-                if (--outputHintCooldown <= 0) {
-                    outputHintCooldown = 40;
-                    hintOutputBlocked(level);
-                }
-                return;
-            }
-            outputHintCooldown = 0;
-        }
-        if (progress > 0) {
-            if (energy.extractInternal(energyPerTick, true) < energyPerTick) {
-                return;
-            }
-            energy.extractInternal(energyPerTick, false);
-            progress++;
-            if (progress >= maxProgress) {
-                progress = 0;
-                maxProgress = 1;
-                pendingOutput = output.copy();
-                pendingOutput = pushAssemblerOutput(level, pendingOutput);
-            }
-            setChanged();
-            return;
-        }
-        if (!hasInputs(inputs)) {
-            return;
-        }
-        if (energy.extractInternal(energyPerTick, true) < energyPerTick) {
-            return;
-        }
-        takeInputs(inputs);
-        energy.extractInternal(energyPerTick, false);
-        progress = 1;
-        maxProgress = ticks;
-        setChanged();
-    }
-
-    /**
-     * Payload modules leave ONLY as physical entities through the orbital docking port onto an
-     * adjacent conveyor node; they are never emitted as items. If no free conveyor node touches a
-     * port the stack stays pending and is retried next tick. Non-payload outputs (the launch
-     * vehicle from the assembly table) go to the item output hatches.
-     */
-    private ItemStack pushAssemblerOutput(ServerLevel level, ItemStack stack) {
-        if (stack.isEmpty()) {
-            return stack;
-        }
-        if (PayloadHolder.isPayload(stack)) {
-            if (PayloadRouting.spawnAtPort(level, this, stack.copyWithCount(1)) != null) {
-                return stack.copyWithCount(stack.getCount() - 1);
-            }
-            return stack;
-        }
-        return pushToOutputHatches(stack);
-    }
-
-    /**
-     * Tells nearby players why a finished payload module cannot leave: the orbital docking port is
-     * not touching a free belt node or a free turntable rim cell.
-     */
-    private void hintOutputBlocked(ServerLevel level) {
-        Component hint = Component.translatable("message.ad_astra_dyson.assembler.output_blocked");
-        for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
-                    worldPosition.getZ() + 0.5) <= 32.0 * 32.0) {
-                player.displayClientMessage(hint, true);
-            }
-        }
-    }
-
-    private void tickFuelTower(ServerLevel level) {
-        if (!formed) {
-            return;
-        }
-        pullEnergy();
-        // 1. push fuel to output hatches / neighbours
-        if (fuelTank.getFluidAmount() > 0) {
-            int before = fuelTank.getFluidAmount();
-            FluidStack push = fuelTank.getFluid().copy();
-            for (HatchBlockEntity hatch : hatchesOf(HatchKind.FLUID_OUTPUT)) {
-                if (push.isEmpty()) {
-                    break;
-                }
-                int accepted = hatch.tank().fill(push, IFluidHandler.FluidAction.EXECUTE);
-                push.shrink(accepted);
-            }
-            if (!push.isEmpty()) {
-                FluidStack left = MachineUtil.pushFluidToNeighbors(level, worldPosition, push);
-                push.shrink(push.getAmount() - left.getAmount());
-            }
-            int moved = before - push.getAmount();
-            if (moved > 0) {
-                fuelTank.drain(moved, IFluidHandler.FluidAction.EXECUTE);
-            }
-        }
-        // 2. pull hydrogen / oxygen from fluid input hatches
-        for (HatchBlockEntity hatch : hatchesOf(HatchKind.FLUID_INPUT)) {
-            FluidTank source = hatch.tank();
-            if (source.isEmpty()) {
-                continue;
-            }
-            Fluid fluid = source.getFluid().getFluid();
-            if (fluid == ModFluids.LIQUID_HYDROGEN.source()) {
-                int space = h2Tank.getSpace();
-                if (space > 0) {
-                    FluidStack drained = source.drain(new FluidStack(fluid, space), IFluidHandler.FluidAction.EXECUTE);
-                    if (!drained.isEmpty()) {
-                        h2Tank.fill(drained, IFluidHandler.FluidAction.EXECUTE);
-                    }
-                }
-            } else if (fluid == ModFluids.LIQUID_OXYGEN.source()) {
-                int space = o2Tank.getSpace();
-                if (space > 0) {
-                    FluidStack drained = source.drain(new FluidStack(fluid, space), IFluidHandler.FluidAction.EXECUTE);
-                    if (!drained.isEmpty()) {
-                        o2Tank.fill(drained, IFluidHandler.FluidAction.EXECUTE);
-                    }
-                }
-            }
-        }
-        // 3. recipe: 1000 mB H2 + 1000 mB O2 + 1 desh powder -> 2000 mB fuel, 200 ticks, 50 FE/t
-        if (progress > 0) {
-            if (energy.extractInternal(FUEL_TOWER_ENERGY_PER_TICK, true) < FUEL_TOWER_ENERGY_PER_TICK) {
-                return;
-            }
-            energy.extractInternal(FUEL_TOWER_ENERGY_PER_TICK, false);
-            progress++;
-            if (progress >= maxProgress) {
-                progress = 0;
-                maxProgress = 1;
-                fuelTank.fill(new FluidStack(ModFluids.ROCKET_FUEL.source(), 2_000), IFluidHandler.FluidAction.EXECUTE);
-            }
-            setChanged();
-            return;
-        }
-        List<ItemStack> catalyst = List.of(new ItemStack(ModRegistry.DESH_POWDER.get(), 1));
-        if (h2Tank.getFluidAmount() < 1_000 || o2Tank.getFluidAmount() < 1_000 || fuelTank.getSpace() < 2_000) {
-            return;
-        }
-        if (!hasInputs(catalyst)) {
-            return;
-        }
-        if (energy.extractInternal(FUEL_TOWER_ENERGY_PER_TICK, true) < FUEL_TOWER_ENERGY_PER_TICK) {
-            return;
-        }
-        h2Tank.drain(1_000, IFluidHandler.FluidAction.EXECUTE);
-        o2Tank.drain(1_000, IFluidHandler.FluidAction.EXECUTE);
-        takeInputs(catalyst);
-        energy.extractInternal(FUEL_TOWER_ENERGY_PER_TICK, false);
-        progress = 1;
-        maxProgress = FUEL_TOWER_TICKS;
-        setChanged();
-    }
-
-    private void tickDeconstructor(ServerLevel level) {
-        if (!formed) {
-            return;
-        }
-        pullEnergy();
-        if (!pendingOutputs.isEmpty()) {
-            pushPendingOutputs();
-            if (!pendingOutputs.isEmpty()) {
-                return;
-            }
-        }
-        if (progress > 0) {
-            if (energy.extractInternal(20, true) < 20) {
-                return;
-            }
-            energy.extractInternal(20, false);
-            progress++;
-            if (progress >= maxProgress) {
-                progress = 0;
-                maxProgress = 1;
-                if (activeModule == 0) {
-                    pendingOutputs.add(new ItemStack(ModRegistry.SPECIAL_STEEL_FRAME.get(), 24));
-                    pendingOutputs.add(new ItemStack(ModRegistry.CRYO_INFUSED_ENERGY_PIPE.get(), 4));
-                } else if (activeModule == 1) {
-                    pendingOutputs.add(new ItemStack(ModRegistry.LIGHTWEIGHT_SAIL_FRAME.get(), 2));
-                    pendingOutputs.add(new ItemStack(ModRegistry.SOLAR_SAIL_MEMBRANE.get(), 2));
-                }
-                activeModule = -1;
-                pushPendingOutputs();
-            }
-            setChanged();
-            return;
-        }
-        if (energy.extractInternal(20, true) < 20) {
-            return;
-        }
-        // Modules only enter the deconstructor as physical entities delivered by the conveyor
-        // (stored into payload[0] by acceptPayload); there is no item-slot / item-hatch input.
-        if (!payload.getStackInSlot(0).isEmpty()) {
-            ItemStack fromPort = payload.extractItem(0, 1, false);
-            int module = PayloadModules.typeOf(fromPort);
-            if (module >= 0) {
-                energy.extractInternal(20, false);
-                activeModule = module;
-                progress = 1;
-                maxProgress = 100;
-                setChanged();
-                return;
-            }
-            payload.insertItem(0, fromPort, false);
-        }
-    }
-
-    private void pushPendingOutputs() {
-        for (int i = pendingOutputs.size() - 1; i >= 0; i--) {
-            ItemStack remaining = pushToOutputHatches(pendingOutputs.get(i));
-            if (remaining.isEmpty()) {
-                pendingOutputs.remove(i);
-            } else {
-                pendingOutputs.set(i, remaining);
-            }
-        }
-    }
-
-    /**
-     * Laser receiver: draws its share of the Dyson rings' shared FE/t budget into the internal
-     * buffer (so the GUI energy bar reflects stored power) and pushes it to the energy output
-     * hatch and any accepting neighbour. When the buffer is full no budget is requested, so idle
-     * receivers never waste ring output.
-     */
     /** FE/t cap of a laser receiver of the given kind, before efficiency is applied. */
     public static int receiverMaxOutput(MultiblockType.Kind kind) {
         return kind == MultiblockType.Kind.ADVANCED_LASER_RECEIVER
                 ? Config.ADVANCED_LASER_RECEIVER_MAX_OUTPUT.get()
                 : Config.LASER_RECEIVER_MAX_OUTPUT.get();
-    }
-
-    private int receiverMaxOutput() {
-        return receiverMaxOutput(type.kind);
-    }
-
-    private void tickLaserReceiver(ServerLevel level) {
-        if (!formed) {
-            return;
-        }
-        float efficiency = DysonRingData.receiverEfficiency(level, worldPosition, type.height);
-        if (efficiency <= 0.0F) {
-            return;
-        }
-        int cap = (int) Math.floor(receiverMaxOutput() * efficiency);
-        int room = energy.getMaxEnergyStored() - energy.getEnergyStored();
-        if (room > 0) {
-            int granted = DysonRingData.get(level).requestPower(level, Math.min(cap, room));
-            if (granted > 0) {
-                energy.receiveInternal(granted, false);
-            }
-        }
-        int stored = energy.getEnergyStored();
-        if (stored <= 0) {
-            return;
-        }
-        int remaining = stored;
-        for (HatchBlockEntity hatch : hatchesOf(HatchKind.ENERGY_OUTPUT)) {
-            if (remaining <= 0) {
-                break;
-            }
-            int moved = hatch.energy().receiveInternal(remaining, false);
-            if (moved > 0) {
-                energy.extractInternal(moved, false);
-                remaining -= moved;
-            }
-        }
-        for (Direction dir : Direction.values()) {
-            if (remaining <= 0) {
-                break;
-            }
-            IEnergyStorage target = level.getCapability(Capabilities.EnergyStorage.BLOCK,
-                    worldPosition.relative(dir), dir.getOpposite());
-            if (target != null && target.canReceive()) {
-                int moved = target.receiveEnergy(remaining, false);
-                if (moved > 0) {
-                    energy.extractInternal(moved, false);
-                    remaining -= moved;
-                }
-            }
-        }
-    }
-
-    private void tickStationReceiver(ServerLevel level) {
-        if (!formed) {
-            return;
-        }
-        pullEnergy();
-        if (payload.getStackInSlot(0).isEmpty() && !inboundCargo.isEmpty()) {
-            payload.setStackInSlot(0, inboundCargo.poll());
-            setChanged();
-        }
-        if (payload.getStackInSlot(0).isEmpty()) {
-            for (HatchBlockEntity hatch : hatchesOf(HatchKind.ITEM_INPUT)) {
-                ItemStackHandler handler = hatch.items();
-                for (int i = 0; i < handler.getSlots(); i++) {
-                    ItemStack slot = handler.getStackInSlot(i);
-                    if (PayloadHolder.isPayload(slot)) {
-                        payload.setStackInSlot(0, handler.extractItem(i, 1, false));
-                        break;
-                    }
-                }
-                if (!payload.getStackInSlot(0).isEmpty()) {
-                    break;
-                }
-            }
-        }
-        ItemStack stack = payload.getStackInSlot(0);
-        if (stack.isEmpty()) {
-            return;
-        }
-        if (!portPositions().isEmpty()) {
-            if (PayloadRouting.spawnAtPort(level, this, stack.copyWithCount(1)) != null) {
-                payload.setStackInSlot(0, stack.copyWithCount(stack.getCount() - 1));
-                setChanged();
-            }
-            return;
-        }
-        for (Direction dir : Direction.values()) {
-            BlockPos next = worldPosition.relative(dir);
-            if (level.getBlockState(next).getBlock() instanceof HeavyRailBlock
-                    && !PayloadRouting.isNodeOccupied(level, next)) {
-                if (PayloadRouting.spawnOnNode(level, next, stack.copy()) != null) {
-                    payload.setStackInSlot(0, ItemStack.EMPTY);
-                    setChanged();
-                    break;
-                }
-            }
-        }
-    }
-
-    /**
-     * The launch matrix is fed only by physical payload entities on the conveyor: the routing
-     * calls {@link #acceptPayload(ItemStack)}, which pays the FE and rocket fuel and deploys the
-     * module straight into the Dyson ring. This tick keeps the internal energy buffer topped up
-     * from energy hatches and pulls rocket fuel from fluid input hatches.
-     */
-    private void tickLaunchMatrix(ServerLevel level) {
-        if (!formed) {
-            return;
-        }
-        pullEnergy();
-        if (fuelTank != null && fuelTank.getSpace() > 0) {
-            for (HatchBlockEntity hatch : hatchesOf(HatchKind.FLUID_INPUT)) {
-                FluidTank source = hatch.tank();
-                if (source.isEmpty() || source.getFluid().getFluid() != ModFluids.ROCKET_FUEL.source()) {
-                    continue;
-                }
-                int space = fuelTank.getSpace();
-                if (space <= 0) {
-                    break;
-                }
-                FluidStack drained = source.drain(new FluidStack(source.getFluid().getFluid(), space),
-                        IFluidHandler.FluidAction.EXECUTE);
-                if (!drained.isEmpty()) {
-                    fuelTank.fill(drained, IFluidHandler.FluidAction.EXECUTE);
-                }
-            }
-        }
-    }
-
-    /**
-     * The launch pad loads and launches the docked launch vehicle. It pulls rocket fuel from the
-     * fluid input hatch into its own tank and tops up the docked vehicle, accepts a vehicle from
-     * the item input hatch (or a right-click / the GUI slot), loads payload modules delivered by
-     * the conveyor through the back 3x3 orbital docking port (or module items from the item input
-     * hatch / a right-click) straight into the vehicle, and once the vehicle carries cargo with
-     * enough fuel it counts down and delivers the cargo to the space station receiving module.
-     */
-    private void tickLaunchPad(ServerLevel level) {
-        if (!formed) {
-            if (progress != 0 || maxProgress != 1) {
-                progress = 0;
-                maxProgress = 1;
-                setChanged();
-            }
-            return;
-        }
-        pullEnergy();
-        // 1. rocket fuel from the fluid input hatch into the pad tank.
-        if (fuelTank != null && fuelTank.getSpace() > 0) {
-            for (HatchBlockEntity hatch : hatchesOf(HatchKind.FLUID_INPUT)) {
-                FluidTank source = hatch.tank();
-                if (source.isEmpty() || source.getFluid().getFluid() != ModFluids.ROCKET_FUEL.source()) {
-                    continue;
-                }
-                int space = fuelTank.getSpace();
-                if (space <= 0) {
-                    break;
-                }
-                FluidStack drained = source.drain(new FluidStack(source.getFluid().getFluid(), space),
-                        IFluidHandler.FluidAction.EXECUTE);
-                if (!drained.isEmpty()) {
-                    fuelTank.fill(drained, IFluidHandler.FluidAction.EXECUTE);
-                }
-            }
-        }
-        // 2. take a launch vehicle from the item input hatch when the pad is empty.
-        if (rocket.getStackInSlot(0).isEmpty()) {
-            for (HatchBlockEntity hatch : hatchesOf(HatchKind.ITEM_INPUT)) {
-                ItemStackHandler handler = hatch.items();
-                for (int i = 0; i < handler.getSlots(); i++) {
-                    ItemStack slot = handler.getStackInSlot(i);
-                    if (slot.is(ModRegistry.LAUNCH_VEHICLE.get())) {
-                        rocket.setStackInSlot(0, handler.extractItem(i, 1, false));
-                        break;
-                    }
-                }
-                if (!rocket.getStackInSlot(0).isEmpty()) {
-                    break;
-                }
-            }
-        }
-        // 2b. load payload module items from the item input hatch into the docked vehicle.
-        if (!rocket.getStackInSlot(0).isEmpty()) {
-            for (HatchBlockEntity hatch : hatchesOf(HatchKind.ITEM_INPUT)) {
-                ItemStackHandler handler = hatch.items();
-                for (int i = 0; i < handler.getSlots(); i++) {
-                    ItemStack slot = handler.getStackInSlot(i);
-                    if (!canLoadIntoRocket(slot)) {
-                        continue;
-                    }
-                    ItemStack taken = handler.extractItem(i, 1, false);
-                    if (!taken.isEmpty()) {
-                        ItemStack leftover = acceptPayload(taken);
-                        if (!leftover.isEmpty()) {
-                            // The vehicle stopped accepting (should not happen after the check above);
-                            // return the module to the hatch instead of voiding it.
-                            ItemStack back = handler.insertItem(i, leftover, false);
-                            if (!back.isEmpty()) {
-                                Containers.dropItemStack(level, worldPosition.getX() + 0.5,
-                                        worldPosition.getY() + 1.0, worldPosition.getZ() + 0.5, back);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        // 3. refuel the docked launch vehicle from the pad tank.
-        ItemStack stack = rocket.getStackInSlot(0);
-        if (!stack.isEmpty() && fuelTank != null && fuelTank.getFluidAmount() > 0) {
-            int capacity = Config.ROCKET_FUEL_CAPACITY.get();
-            int fuel = stack.getOrDefault(ModComponents.ROCKET_FUEL.get(), 0);
-            if (fuel < capacity) {
-                int transfer = Math.min(capacity - fuel, fuelTank.getFluidAmount());
-                if (transfer > 0) {
-                    fuelTank.drain(transfer, IFluidHandler.FluidAction.EXECUTE);
-                    stack.set(ModComponents.ROCKET_FUEL.get(), fuel + transfer);
-                    rocket.setStackInSlot(0, stack);
-                }
-            }
-        }
-        // 4. countdown: abort if the vehicle or its cargo disappears, otherwise launch at the end.
-        if (progress > 0) {
-            if (stack.isEmpty() || stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0) == 0) {
-                progress = 0;
-                maxProgress = 1;
-                setChanged();
-                return;
-            }
-            progress++;
-            if (progress < maxProgress) {
-                setChanged();
-                return;
-            }
-            progress = 0;
-            maxProgress = 1;
-            if (energy.getEnergyStored() >= LAUNCH_PAD_ENERGY
-                    && SpaceStationHelper.check(level, stack) == SpaceStationHelper.LaunchResult.OK) {
-                int cargoCode = stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
-                if (SpaceStationHelper.launch(level, stack) == SpaceStationHelper.LaunchResult.OK) {
-                    energy.extractInternal(LAUNCH_PAD_ENERGY, false);
-                    rocket.setStackInSlot(0, stack);
-                    playLaunchEffects(level);
-                    Component message = SpaceStationHelper.launchedMessage(cargoCode);
-                    for (ServerPlayer player : level.players()) {
-                        if (player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
-                                worldPosition.getZ() + 0.5) <= 48.0 * 48.0) {
-                            player.displayClientMessage(message, true);
-                        }
-                    }
-                }
-            }
-            setChanged();
-            return;
-        }
-        // 5. start the countdown once the docked vehicle is loaded and everything is ready.
-        if (stack.isEmpty() || energy.getEnergyStored() < LAUNCH_PAD_ENERGY
-                || SpaceStationHelper.check(level, stack) != SpaceStationHelper.LaunchResult.OK) {
-            return;
-        }
-        progress = 1;
-        maxProgress = LAUNCH_PAD_TICKS;
-        setChanged();
-    }
-
-    /** Smoke, flame and firework particles plus a rocket launch sound when the pad lifts off. */
-    private void playLaunchEffects(ServerLevel level) {
-        double x = worldPosition.getX() + 0.5;
-        double y = worldPosition.getY() + 1.0;
-        double z = worldPosition.getZ() + 0.5;
-        level.playSound(null, x, y, z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.BLOCKS, 2.0F, 0.7F);
-        for (int i = 0; i < 20; i++) {
-            double ox = (level.random.nextDouble() - 0.5) * 2.4;
-            double oz = (level.random.nextDouble() - 0.5) * 2.4;
-            double oy = level.random.nextDouble() * 3.0;
-            level.sendParticles(ParticleTypes.LARGE_SMOKE, x + ox, y + oy, z + oz, 1, 0.0, 0.04, 0.0, 0.01);
-            level.sendParticles(ParticleTypes.FLAME, x + ox * 0.5, y + oy * 0.5, z + oz * 0.5, 1, 0.0, 0.02, 0.0, 0.005);
-        }
-        level.sendParticles(ParticleTypes.FIREWORK, x, y + 2.5, z, 24, 0.5, 0.5, 0.5, 0.08);
-    }
-
-    private void tickTurntable(ServerLevel level) {
-        if (!formed) {
-            return;
-        }
-        pullEnergy();
     }
 
     /** FE cost of rotating the turntable disc by the given number of 90-degree steps. */
@@ -1499,29 +932,11 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                 case 2 -> stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_FUEL.get(), 0);
                 case 3 -> cargo;
                 case 4 -> cargo == 0 ? 0 : SpaceStationHelper.cargoFuelCost(cargo);
-                case 5 -> launchPadStatus(serverLevel, stack);
+                case 5 -> LaunchPadLogic.status(serverLevel, stack);
                 default -> 0;
             };
         }
         return 0;
-    }
-
-    /**
-     * Launch pad status shown in the GUI: 0 no vehicle, 1 ready, 2 no cargo, 3 wrong dimension,
-     * 4 space station not loaded, 5 not enough fuel, 6 no station receiving module.
-     */
-    private static int launchPadStatus(ServerLevel level, ItemStack stack) {
-        if (stack.isEmpty()) {
-            return 0;
-        }
-        return switch (SpaceStationHelper.check(level, stack)) {
-            case OK -> 1;
-            case NO_CARGO -> 2;
-            case WRONG_DIMENSION -> 3;
-            case NO_STATION -> 4;
-            case NO_FUEL -> 5;
-            case NO_RECEIVER -> 6;
-        };
     }
 
     public void onControllerRemoved() {
@@ -1533,7 +948,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         }
         formed = false;
         hatches = new EnumMap<>(HatchKind.class);
-        removeTurntableIndex();
+        removeIndex();
         if (level instanceof ServerLevel serverLevel) {
             updateChunkForce(serverLevel);
         }

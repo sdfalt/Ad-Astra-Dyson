@@ -1,0 +1,253 @@
+package com.adastra.dyson;
+
+import com.adastra.dyson.compat.ProcessLayout;
+import com.adastra.dyson.menu.PackedData;
+import com.adastra.dyson.recipe.MachineProcess;
+import com.adastra.dyson.world.DysonRingData;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.world.inventory.ContainerData;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Dependency-free self tests, run by {@code ./gradlew selfTest --offline} (also wired into
+ * {@code check}/{@code build}). Exits with status 1 when any check fails.
+ *
+ * <p>They cover the logic that used to be verified by throw-away server scripts: the 16-bit
+ * container-data packing (P0), the Dyson ring stage machine, the shared process layout/text and
+ * the language file consistency (every translation key referenced from Java must exist in both
+ * zh_cn and en_us, and both files must have identical key sets).</p>
+ */
+public final class SelfTest {
+    private static int passed;
+    private static final List<String> failures = new ArrayList<>();
+
+    private SelfTest() {
+    }
+
+    public static void main(String[] args) throws IOException {
+        packedDataRoundTrip();
+        packedDataLayout();
+        dysonRingStages();
+        processText();
+        processLayoutGeometry();
+        langParityAndReferences();
+        System.out.println();
+        System.out.println("SelfTest: " + passed + " passed, " + failures.size() + " failed");
+        for (String failure : failures) {
+            System.out.println("FAIL: " + failure);
+        }
+        if (!failures.isEmpty()) {
+            System.exit(1);
+        }
+    }
+
+    private static void check(String name, boolean condition) {
+        if (condition) {
+            passed++;
+        } else {
+            failures.add(name);
+        }
+    }
+
+    // ---- P0: 32-bit container data must survive the 16-bit vanilla wire ------------------------
+
+    private static void packedDataRoundTrip() {
+        int[] values = {0, 1, 100, 4096, 16000, 32767, 32768, 50000, 200000, 200000000,
+                2100000000, Integer.MAX_VALUE, -1, -5872, 65535, 65536};
+        int n = values.length;
+        ContainerData logical = new ContainerData() {
+            @Override
+            public int get(int index) {
+                return values[index];
+            }
+
+            @Override
+            public void set(int index, int value) {
+            }
+
+            @Override
+            public int getCount() {
+                return n;
+            }
+        };
+        ContainerData packed = PackedData.pack(logical);
+        check("packed slot count", packed.getCount() == n * PackedData.SLOTS_PER_VALUE);
+        // Simulate the vanilla wire: the server writes writeShort(value), the client reads readShort().
+        short[] wire = new short[packed.getCount()];
+        for (int i = 0; i < wire.length; i++) {
+            wire[i] = (short) packed.get(i);
+        }
+        ContainerData client = new ContainerData() {
+            @Override
+            public int get(int index) {
+                return wire[index];
+            }
+
+            @Override
+            public void set(int index, int value) {
+            }
+
+            @Override
+            public int getCount() {
+                return wire.length;
+            }
+        };
+        PackedData.View view = PackedData.view(client);
+        for (int k = 0; k < n; k++) {
+            check("packed round trip " + values[k], view.get(k) == values[k]);
+        }
+    }
+
+    private static void packedDataLayout() {
+        check("slot count for 17 logical values", PackedData.slotCount(17) == 34);
+        check("low half of 200,000,000", PackedData.low(200_000_000) == 49_664);
+        check("high half of 200,000,000", PackedData.high(200_000_000) == 3_051);
+        check("high half of 50,000", PackedData.high(50_000) == 0);
+        check("high half of 2,100,000,000", PackedData.high(2_100_000_000) == 32_043);
+    }
+
+    // ---- Dyson ring stage machine -----------------------------------------------------------
+
+    private static void dysonRingStages() {
+        DysonRingData data = new DysonRingData();
+        check("fresh ring index", data.currentRing() == 0);
+        check("fresh generation", data.totalGeneration() == 0);
+        check("sail blocked before frames complete", !data.tryDeploySail());
+        boolean frames = true;
+        for (int i = 0; i < 64; i++) {
+            frames &= data.tryDeployFrame();
+        }
+        check("64 frames accepted", frames);
+        check("65th frame rejected", !data.tryDeployFrame());
+        boolean sails = true;
+        for (int i = 0; i < 128; i++) {
+            sails &= data.tryDeploySail();
+        }
+        check("128 sails accepted", sails);
+        check("ring 0 complete", data.isComplete(0));
+        check("ring 0 generation", data.totalGeneration() == 4096);
+        check("next ring selected", data.currentRing() == 1);
+
+        int[] framesNeeded = {128, 256, 512};
+        int[] sailsNeeded = {256, 512, 1024};
+        for (int ring = 1; ring < DysonRingData.STAGES; ring++) {
+            for (int i = 0; i < framesNeeded[ring - 1]; i++) {
+                data.tryDeployFrame();
+            }
+            for (int i = 0; i < sailsNeeded[ring - 1]; i++) {
+                data.tryDeploySail();
+            }
+            check("ring " + ring + " complete", data.isComplete(ring));
+        }
+        check("all rings complete", data.currentRing() == DysonRingData.STAGES);
+        check("2.1 billion budget", data.totalGeneration() == 2_100_000_000);
+        check("no payload accepted after completion", !data.tryDeployFrame() && !data.tryDeploySail());
+    }
+
+    // ---- shared process text / layout --------------------------------------------------------
+
+    private static void processText() {
+        check("seconds 40", "2s".equals(MachineProcess.secondsText(40)));
+        check("seconds 100", "5s".equals(MachineProcess.secondsText(100)));
+        check("seconds 30", "1.5s".equals(MachineProcess.secondsText(30)));
+        MachineProcess process = MachineProcess.of(List.of(), List.of(), List.of(), List.of(), 200, 25);
+        check("process stats flag", process.hasStats());
+        check("process seconds text", "10s".equals(process.secondsText()));
+        check("zero duration has no stats", !MachineProcess.of(List.of(), List.of(), List.of(), List.of(), 0, 0).hasStats());
+    }
+
+    private static void processLayoutGeometry() {
+        ProcessLayout.Box single = ProcessLayout.of(1, 0, 1, 0);
+        check("single-input width", single.width() == 154);
+        check("single-input arrow x", single.arrowX() == 66);
+        check("single-input out x", single.outX() == 94);
+
+        ProcessLayout.Box wide = ProcessLayout.of(6, 0, 1, 0);
+        check("6-input width", wide.width() == 214);
+        check("6-input arrow x", wide.arrowX() == 126);
+        check("6-input out x", wide.outX() == 154);
+
+        ProcessLayout.Box fluids = ProcessLayout.of(0, 3, 0, 3);
+        check("3+3 fluid width", fluids.width() == 174);
+        check("3+3 fluid arrow x", fluids.arrowX() == 66);
+        check("3+3 fluid out x", fluids.outX() == 94);
+
+        List<MachineProcess> recipes = List.of(
+                MachineProcess.of(List.of(), List.of(), List.of(), List.of(), 200, 25),
+                // Six null item slots: the layout only counts list sizes, so no item registry is needed.
+                new MachineProcess(java.util.Arrays.asList(new net.minecraft.world.item.ItemStack[6]),
+                        List.of(), List.of(), List.of(), 400, 50));
+        ProcessLayout.Box forList = ProcessLayout.forProcesses(recipes);
+        check("category sized to widest recipe", forList.width() == 214 && forList.arrowX() == 126 && forList.outX() == 154);
+        check("height with stats", ProcessLayout.height(40) == 64);
+        check("height without stats", ProcessLayout.height(0) == 56);
+    }
+
+    // ---- language files ----------------------------------------------------------------------
+
+    private static final Pattern KEY_LITERAL = Pattern.compile("\"((?:gui|jei)\\.ad_astra_dyson\\.[a-z0-9_.]+)\"");
+
+    private static void langParityAndReferences() throws IOException {
+        Path zhPath = Path.of("src/main/resources/assets/ad_astra_dyson/lang/zh_cn.json");
+        Path enPath = Path.of("src/main/resources/assets/ad_astra_dyson/lang/en_us.json");
+        JsonObject zh = JsonParser.parseString(Files.readString(zhPath, StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonObject en = JsonParser.parseString(Files.readString(enPath, StandardCharsets.UTF_8)).getAsJsonObject();
+
+        Set<String> zhKeys = new TreeSet<>(zh.keySet());
+        Set<String> enKeys = new TreeSet<>(en.keySet());
+        Set<String> onlyZh = new TreeSet<>(zhKeys);
+        onlyZh.removeAll(enKeys);
+        Set<String> onlyEn = new TreeSet<>(enKeys);
+        onlyEn.removeAll(zhKeys);
+        check("zh_cn/en_us key sets identical (only zh: " + onlyZh + ", only en: " + onlyEn + ")", onlyZh.isEmpty() && onlyEn.isEmpty());
+
+        String[] reasonKeys = {
+                "gui.ad_astra_dyson.reason.invalid_facing",
+                "gui.ad_astra_dyson.reason.controller_position",
+                "gui.ad_astra_dyson.reason.casing",
+                "gui.ad_astra_dyson.reason.interior",
+                "gui.ad_astra_dyson.reason.multiple_controllers",
+                "gui.ad_astra_dyson.reason.missing_part",
+                "gui.ad_astra_dyson.reason.missing_hatch",
+        };
+        for (String key : reasonKeys) {
+            check("reason key present " + key, zh.has(key) && en.has(key));
+        }
+
+        // Every literal gui./jei. key referenced from the Java sources must exist in both files.
+        Set<String> missingZh = new TreeSet<>();
+        Set<String> missingEn = new TreeSet<>();
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path file : (Iterable<Path>) files.filter(p -> p.toString().endsWith(".java"))::iterator) {
+                String source = Files.readString(file, StandardCharsets.UTF_8);
+                Matcher matcher = KEY_LITERAL.matcher(source);
+                while (matcher.find()) {
+                    String key = matcher.group(1);
+                    if (key.endsWith(".")) {
+                        continue; // dynamically completed prefix (e.g. turntable.side. + n)
+                    }
+                    if (!zh.has(key)) {
+                        missingZh.add(key + " (" + file.getFileName() + ")");
+                    }
+                    if (!en.has(key)) {
+                        missingEn.add(key + " (" + file.getFileName() + ")");
+                    }
+                }
+            }
+        }
+        check("all referenced keys present in zh_cn: " + missingZh, missingZh.isEmpty());
+        check("all referenced keys present in en_us: " + missingEn, missingEn.isEmpty());
+    }
+}

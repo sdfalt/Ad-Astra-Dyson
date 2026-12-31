@@ -3,6 +3,7 @@ package com.adastra.dyson.menu;
 import com.adastra.dyson.block.MachineBlock;
 import com.adastra.dyson.blockentity.MachineBlockEntity;
 import com.adastra.dyson.registry.ModMenus;
+import com.adastra.dyson.recipe.ProcessTable;
 import com.adastra.dyson.registry.ModRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -77,7 +78,7 @@ public class MachineMenu extends AbstractContainerMenu {
         return switch (kind) {
             case FRAME_CUTTER -> stack.is(ModRegistry.SPECIAL_STEEL_BLOCK.get().asItem());
             case LAVA_FURNACE -> {
-                for (MachineBlockEntity.MeltRecipe recipe : MachineBlockEntity.meltRecipes()) {
+                for (ProcessTable.MeltRecipe recipe : ProcessTable.meltRecipes()) {
                     if (stack.is(recipe.input())) {
                         yield true;
                     }
