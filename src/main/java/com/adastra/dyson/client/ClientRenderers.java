@@ -25,6 +25,7 @@ public final class ClientRenderers {
     @SubscribeEvent
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.PAYLOAD_MODULE.get(), PayloadModuleRenderer::new);
+        event.registerEntityRenderer(ModEntities.ROCKET_COLLISION.get(), RocketCollisionRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CONTROLLER.get(), ControllerRenderer::new);
     }
 

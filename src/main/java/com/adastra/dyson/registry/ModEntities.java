@@ -2,6 +2,7 @@ package com.adastra.dyson.registry;
 
 import com.adastra.dyson.AdAstraDyson;
 import com.adastra.dyson.entity.PayloadModuleEntity;
+import com.adastra.dyson.entity.RocketCollisionEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -21,6 +22,15 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .updateInterval(1)
                     .build(AdAstraDyson.MOD_ID + ":payload_module"));
+
+    /** Invisible collision box of the launch vehicle parked on a launch pad. */
+    public static final DeferredHolder<EntityType<?>, EntityType<RocketCollisionEntity>> ROCKET_COLLISION =
+            ENTITIES.register("rocket_collision", () -> EntityType.Builder
+                    .<RocketCollisionEntity>of(RocketCollisionEntity::new, MobCategory.MISC)
+                    .sized((float) (RocketCollisionEntity.HALF_WIDTH * 2.0), (float) RocketCollisionEntity.HEIGHT)
+                    .clientTrackingRange(10)
+                    .updateInterval(20)
+                    .build(AdAstraDyson.MOD_ID + ":rocket_collision"));
 
     private ModEntities() {
     }

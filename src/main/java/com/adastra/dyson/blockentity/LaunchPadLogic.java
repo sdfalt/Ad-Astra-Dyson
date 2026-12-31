@@ -2,6 +2,7 @@ package com.adastra.dyson.blockentity;
 
 import com.adastra.dyson.Config;
 import com.adastra.dyson.multiblock.HatchKind;
+import com.adastra.dyson.entity.RocketCollisionEntity;
 import com.adastra.dyson.registry.ModComponents;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.registry.ModRegistry;
@@ -15,6 +16,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
@@ -33,6 +35,9 @@ final class LaunchPadLogic implements ControllerLogic {
     static final int LAUNCH_COST = 2_000;
     /** Countdown length of the launch pad in ticks (5 seconds). */
     static final int COUNTDOWN_TICKS = 100;
+    /** Ticks between checks whether the parked rocket's collision entity exists. */
+    private static final int COLLISION_CHECK_INTERVAL = 5;
+    private int collisionCheck;
 
     @Override
     public void tick(ControllerBlockEntity controller, ServerLevel level) {
@@ -47,6 +52,14 @@ final class LaunchPadLogic implements ControllerLogic {
                 controller.syncToClient();
             }
             return;
+        }
+        // Keep the invisible collision box of the parked rocket in sync (spawns it when a vehicle is
+        // docked and the pad is idle; the entity removes itself as soon as the rocket lifts off).
+        if (++collisionCheck >= COLLISION_CHECK_INTERVAL) {
+            collisionCheck = 0;
+            if (controller.hasParkedRocket()) {
+                ensureCollisionEntity(controller, level);
+            }
         }
         // Lift-off animation timer (ascent, in-flight gap, landing). The client renderer interpolates
         // the motion from its own clock, so only the start (launch) and the end are synced.
@@ -182,6 +195,34 @@ final class LaunchPadLogic implements ControllerLogic {
         // Countdown start cue: a short power-up hum at the pad centre.
         BlockPos center = controller.launchPadCenter();
         level.playSound(null, center, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.0F, 1.3F);
+    }
+
+    /**
+     * Makes sure exactly one collision entity stands at the pad centre for this controller
+     * (duplicates or stale boxes from an older save are discarded).
+     */
+    private static void ensureCollisionEntity(ControllerBlockEntity controller, ServerLevel level) {
+        BlockPos center = controller.launchPadCenter();
+        double x = center.getX() + 0.5;
+        double y = center.getY() + 1.0;
+        double z = center.getZ() + 0.5;
+        double reach = RocketCollisionEntity.HALF_WIDTH + 0.2;
+        AABB area = new AABB(x - reach, y - 0.2, z - reach, x + reach, y + 1.0, z + reach);
+        BlockPos controllerPos = controller.getBlockPos();
+        boolean found = false;
+        for (RocketCollisionEntity entity : level.getEntitiesOfClass(RocketCollisionEntity.class, area)) {
+            if (!controllerPos.equals(entity.controllerPos())) {
+                continue;
+            }
+            if (found) {
+                entity.discard();
+            } else {
+                found = true;
+            }
+        }
+        if (!found) {
+            level.addFreshEntity(new RocketCollisionEntity(level, controllerPos, center));
+        }
     }
 
     /**
