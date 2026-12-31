@@ -210,3 +210,19 @@
   `Done (2.166s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,041,965 字节，sha256
   `bba68e83efbf13b3e69cf0730968cc32c0a7362af32f555df417598f7354a5b9`，`.sha256` 与测试服 `mods/` 已同步，
   README 规模行已刷新。动画平滑度、往返落地与空间站动画的实机观感待用户确认。
+
+### P3 修正三（2026-12-31 20:37，实机反馈：停放的火箭不见了/“收进去”）
+
+- 用户反馈：主世界发射台上的运载火箭应该停在台面上，不应该“收进去”（看不到）。
+- 根因：发射台的火箭物品只存在于服务端方块实体的 `rocket` 槽位，`getUpdateTag()` 从未把它是否停放同步给客户端；
+  渲染器却用客户端 `be.launchPadRocket()`（客户端该槽位恒为空）判断是否绘制停放的火箭。结果只有在
+  `liftTicks > 0` 的升空/降落动画期间能看到火箭，动画结束、或平时停放/从界面/输入仓装入火箭时，火箭在客户端不可见。
+- 修正：
+  - `ControllerBlockEntity` 的 `getUpdateTag()` / `saveAdditional()` 增加 `HasRocket`（火箭槽是否非空），
+    `loadAdditional()` 读入 `syncedHasRocket` 并提供 `hasDockedRocket()`；`rocket` 槽位 `onContentsChanged` 在服务端
+    自动 `syncToClient()`（用 `suppressSync` 避免读档时触发），界面放入/取出、右键装入、物品输入仓自动装车都会立即同步。
+  - `RocketAnimationRenderer.renderLaunchPad` 改用 `be.hasDockedRocket()` 判断停放状态：平时、装入瞬间以及
+    8.5 秒往返动画结束后，火箭都会重新/一直立在发射台中央；升空—飞行间隔—降落期间仍按本地动画时钟隐藏/下降。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 122/122）；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar`
+  1,042,310 字节，sha256 `e000f851fa1fd34fa02142ec8795aed0f03669362d2396219c05f0b667f2d3b7`，
+  `.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。实机观感（停放可见、装入即出现、降落回来后停在台上）待用户确认。

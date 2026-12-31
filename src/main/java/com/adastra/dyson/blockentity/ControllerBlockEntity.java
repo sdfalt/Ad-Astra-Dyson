@@ -143,6 +143,11 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         @Override
         protected void onContentsChanged(int slot) {
             setChanged();
+            // The renderer draws the docked rocket from the synced "HasRocket" flag, so push the
+            // block entity update whenever the vehicle is inserted, removed or replaced.
+            if (!suppressSync && level != null && !level.isClientSide) {
+                syncToClient();
+            }
         }
 
         @Override
@@ -162,6 +167,10 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     int liftTicks;
     /** Remaining ticks of the station receiver arrival animation (0 when idle). */
     int arrivalTicks;
+    /** Last synced "a launch vehicle is docked in this pad" flag, used by the client renderer. */
+    private boolean syncedHasRocket;
+    /** True while loading saved data: suppresses block updates triggered by slot changes. */
+    private boolean suppressSync;
     int activeModule = -1;
     ItemStack pendingOutput = ItemStack.EMPTY;
     final List<ItemStack> pendingOutputs = new ArrayList<>();
@@ -293,6 +302,15 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     /** Remaining ticks of the station receiver arrival animation; 0 when no rocket is arriving. */
     public int arrivalTicks() {
         return arrivalTicks;
+    }
+
+    /**
+     * True when a launch vehicle is docked in this launch pad, as last synced to the client.
+     * The client-side renderer uses this to draw the parked rocket; the actual vehicle item stays
+     * server-side in the {@code rocket} slot.
+     */
+    public boolean hasDockedRocket() {
+        return syncedHasRocket;
     }
 
     /** Height (blocks) the rocket has risen during the launch pad ascent after {@code elapsedTicks}. */
@@ -667,6 +685,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         tag.putBoolean("Formed", formed);
         tag.putInt("LiftTicks", liftTicks);
         tag.putInt("ArrivalTicks", arrivalTicks);
+        tag.putBoolean("HasRocket", !rocket.getStackInSlot(0).isEmpty());
         return tag;
     }
 
@@ -1056,6 +1075,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         tag.putBoolean("Formed", formed);
         tag.putInt("LiftTicks", liftTicks);
         tag.putInt("ArrivalTicks", arrivalTicks);
+        tag.putBoolean("HasRocket", !rocket.getStackInSlot(0).isEmpty());
         tag.putInt("TurntableAngle", turntableAngle);
         tag.putInt("TurntableInput", turntableInput);
         tag.putInt("TurntableOutput", turntableOutput);
@@ -1094,6 +1114,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        suppressSync = true;
         energy.setEnergy(tag.getInt("Energy"));
         progress = tag.getInt("Progress");
         maxProgress = Math.max(1, tag.getInt("MaxProgress"));
@@ -1145,5 +1166,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         if (fuelTank != null && tag.contains("Fuel")) {
             fuelTank.readFromNBT(registries, tag.getCompound("Fuel"));
         }
+        syncedHasRocket = tag.getBoolean("HasRocket");
+        suppressSync = false;
     }
 }

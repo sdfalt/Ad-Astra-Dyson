@@ -75,7 +75,9 @@ final class RocketAnimationRenderer {
             anim = null;
         }
         if (anim == null) {
-            if (!be.launchPadRocket().isEmpty()) {
+            // Parked rocket: drawn from the synced flag, because the vehicle item itself only lives
+            // in the server-side slot of the block entity.
+            if (be.hasDockedRocket()) {
                 draw(be, poseStack, buffer, be.launchPadCenter(), 0.0);
             }
             return;
@@ -83,7 +85,9 @@ final class RocketAnimationRenderer {
         double elapsed = Math.max(0.0, now - anim.startTick());
         if (elapsed >= ControllerBlockEntity.LIFT_ANIMATION_TICKS) {
             liftAnims.remove(pos);
-            if (!be.launchPadRocket().isEmpty()) {
+            // Parked rocket: drawn from the synced flag, because the vehicle item itself only lives
+            // in the server-side slot of the block entity.
+            if (be.hasDockedRocket()) {
                 draw(be, poseStack, buffer, be.launchPadCenter(), 0.0);
             }
             return;
