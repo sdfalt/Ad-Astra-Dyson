@@ -658,7 +658,7 @@ def update_metadata() -> None:
     text = toml.read_text(encoding="utf-8")
     text = text.replace(
         "Ad Astra Dyson v0.21 - M0 data skeleton.\nRegistry, recipes and placeholder visual/data definitions only.\nMachine logic, fluids, multiblocks, rockets and Dyson ring systems are not implemented yet.",
-        "Ad Astra Dyson v0.21 - full implementation.\nSingle-block FE machines, custom fluids, energy pipes, nine multiblock controllers,\nseven interface hatches, payload modules, heavy-load rails, reusable rockets,\nspace station dimension, four-stage solar ring and laser receivers.")
+        "Ad Astra Dyson v0.21 - full implementation.\nFive single-block FE machines, custom fluids, energy pipes, eleven multiblock controllers,\nseven interface hatches, payload modules, heavy-load rails, reusable rockets,\nspace station dimension, four-stage solar ring and laser receivers.")
     toml.write_text(text, encoding="utf-8")
     meta = RES / "pack.mcmeta"
     data = json.loads(meta.read_text(encoding="utf-8"))

@@ -9,7 +9,7 @@ displayName = "Ad Astra Dyson v0.21"
 authors = "Ad Astra Dyson project"
 description = '''
 Ad Astra Dyson v0.21 - full implementation.
-Single-block FE machines, custom fluids, energy pipes, nine multiblock controllers,
+Five single-block FE machines, custom fluids, energy pipes, eleven multiblock controllers,
 seven interface hatches, payload modules, heavy-load rails, reusable rockets,
 space station dimension, four-stage solar ring and laser receivers.
 '''

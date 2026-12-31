@@ -25,7 +25,7 @@ import net.neoforged.fml.ModList;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Status screen for the ten multiblock controllers. */
+/** Status screen for the eleven multiblock controllers. */
 public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     private static final int TEXT_WIDTH_FULL = 140;
     private static final int TEXT_WIDTH_TANKS = 86;

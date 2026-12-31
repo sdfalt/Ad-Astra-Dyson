@@ -17,7 +17,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import org.jetbrains.annotations.Nullable;
 
-/** Container menu for the six hatch blocks (item hatches expose 27 slots, energy/fluid hatches are display-only). */
+/** Container menu for the seven hatch blocks (item hatches expose 27 slots, energy/fluid hatches are display-only). */
 public class HatchMenu extends AbstractContainerMenu {
     private final BlockPos pos;
     private final HatchKind kind;

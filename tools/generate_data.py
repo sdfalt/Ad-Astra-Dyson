@@ -6,6 +6,7 @@ Run with the project's Python runtime:
 """
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
 from collections import Counter
@@ -910,6 +911,18 @@ def write_report() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Generate the M0 registry, data-pack JSON and placeholder assets.")
+    parser.add_argument("--force", action="store_true",
+                        help="allow wiping and regenerating assets/, data/ and the M0 registry skeleton")
+    args = parser.parse_args()
+    if (ASSETS.exists() or DATA.exists()) and not args.force:
+        raise SystemExit(
+            "Refusing to run: this script deletes and regenerates the whole\n"
+            f"  {ASSETS}\n  {DATA}\n"
+            "trees and overwrites registry/ModRegistry.java with the M0 skeleton. That would wipe the\n"
+            "M1-P4 resources (advancements, updated lang files, models, textures, recipes) and the\n"
+            "hand-edited registry. Run with --force only if you really want to rebuild from scratch\n"
+            "(then re-run tools/gen_m1.py and the other generators, and redo any manual changes).")
     validate()
     generate_assets_and_data()
     write_java_registry()

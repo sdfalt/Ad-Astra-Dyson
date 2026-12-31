@@ -1,0 +1,51 @@
+# tools/ — 资源生成器与辅助脚本
+
+`src/main/resources` 下的大部分 JSON / 贴图由这里的 Python 脚本生成，其余为手工维护。修改资源前先确认
+**要改的文件归哪个脚本管**，避免被下一次重新生成覆盖；反过来，改生成器后也要记得重跑它并检查 `git diff`。
+
+## 重要警告
+
+- `generate_data.py` 是 **M0 阶段的整体重建脚本**：它会删除并重建整个 `assets/ad_astra_dyson/` 与 `data/`
+  目录，并把 `registry/ModRegistry.java` 覆写成 M0 骨架。M1–P4 之后新增的进度、语言键、模型、贴图、配方都会被清掉。
+  脚本现在默认拒绝运行（检测到 `assets/` 或 `data/` 已存在时报错退出），只有显式加 `--force` 才会执行。
+  **不要对当前仓库运行它**；确需从零重建时，`--force` 之后还要重跑 `gen_m1.py` 等脚本并恢复手工改动。
+- 其余生成器只写自己负责的文件（见下表），但都会**覆盖同名文件**；运行前确保工作区干净（`git status`），
+  运行后用 `git diff` 检查改动范围。
+- 所有脚本使用系统 `python`（Python 3.10+）。`generate_data.py` / `draw_textures.py` 依赖 Pillow（`PIL`），
+  其余脚本为纯标准库实现。
+
+## 脚本一览
+
+| 脚本 | 生成 / 更新 | 覆盖范围与注意 |
+|---|---|---|
+| `generate_data.py` | M0 的 `registry/ModRegistry.java` 骨架、方块/物品模型与方块状态、掉落表、配方、标签、占位贴图、`docs/M0_REPORT.md` | **会清空 assets/ 与 data/**；默认拒绝运行，需 `--force`（见上） |
+| `draw_textures.py` | 16×16 方块/物品占位贴图（`astra_style.py` 提供配色） | 被 `generate_data.py` 调用，也可单独 `draw_all()`；纯手工精修的贴图会被覆盖 |
+| `astra_style.py` | 共享像素画风格库（配色、面板、描边） | 库文件，不单独运行 |
+| `pipe_models.py` | 能量管道的方块模型与方块状态（倒角管体、端口状态） | 被 `generate_data.py` 调用；改管道外观改这里 |
+| `gen_m1.py` | M1 资源：M1 贴图/方块状态/模型、语言（合并更新）、配方、掉落表、标签、矿物世界生成、旧空间站维度 | 只替换同名文件；`update_lang()` 以 **合并** 方式写入 `lang/*.json`（保留手工新增键，但会覆盖同名的 ZH/EN 字典键） |
+| `gen_conveyor.py` | 重载传送带模型/贴图、转台圆盘贴图 `turntable_disc.png`，并向语言文件合并传送带/转台文案 | 只动传送带、圆盘贴图与 lang；`ZH_UPDATES`/`EN_UPDATES` 被 `gen_m1.update_lang()` 引用 |
+| `gen_gui.py` | 12 张 256×256 GUI 面板贴图（`textures/gui/*.png`）与 `docs/M1_gui_preview.png` | 布局常量与 `menu/GuiLayout.java` 对应，改界面坐标要两边同步 |
+| `gen_dyson_sky.py` | 4 张戴森环天空贴图（`textures/environment/dyson_frame|sail|ring|station_ring.png`） | 纯 Python PNG 写入，无依赖 |
+| `gen_launch_vehicle.py` | `client/LaunchVehicleModel.java`、`textures/entity/rocket/launch_vehicle.png`、预览图 | **会重写 Java 源码**；改火箭模型几何/贴图改这里后重跑并编译 |
+| `report_stats.py` | 统计 Java/JSON/PNG/语言键数量并维护 README 的规模行 | `--update` 刷新、`--check` 校验（README 过期返回 1）；见下 |
+
+## 手工维护的资源（不要被脚本覆盖）
+
+- `data/ad_astra_dyson/advancement/main/*.json` — 8 个进度节点（P3 新增，无生成器）。
+- `assets/ad_astra_dyson/lang/*.json` 中手工追加的键：`gui.ad_astra_dyson.reason.*`、`advancement.ad_astra_dyson.*`、
+  `jade.ad_astra_dyson.*` 等。`gen_m1.py` / `gen_conveyor.py` 的语言写入是合并式的，会保留这些键。
+- `data/ad_astra_dyson/planets/`、`dimension/`、`dimension_type/` 中太阳空间站相关 JSON（M1 之后按设计改过，与
+  `gen_m1.py` 里的旧 `space_station` 维度不同）。
+- 配方中新增的控制器/材料配方（P0 之后陆续补充）、`data/ad_astra_dyson/recipe/controllers/` 等子目录。
+- Java 源码（除 `LaunchVehicleModel.java` 与 `ModRegistry.java` 的 M0 骨架外）全部手工维护。
+
+## 统计脚本
+
+```bash
+python tools/report_stats.py            # 打印统计块
+python tools/report_stats.py --update   # 刷新 README.md 中 STATS 标记之间的规模行
+python tools/report_stats.py --check    # 校验 README.md 是否与磁盘一致（过期返回 1）
+```
+
+统计口径：`src/main/java` 的 `.java` 文件数与行数；`src/main/resources` 下全部 `.json`（按所在目录归类）；
+`src/main/resources` 下全部 `.png`（`textures/gui` 单独计数）；`lang/zh_cn.json` 与 `lang/en_us.json` 的键数。

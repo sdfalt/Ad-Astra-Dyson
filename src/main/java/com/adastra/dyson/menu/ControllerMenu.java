@@ -21,7 +21,7 @@ import net.neoforged.neoforge.items.SlotItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Status menu for the ten multiblock controllers. Most controllers are read-only; the station
+ * Status menu for the eleven multiblock controllers. Most controllers are read-only; the station
  * receiving module exposes its payload feed slot and the launch pad exposes its launch vehicle
  * slot (launch matrix and deconstructor are fed only by conveyor entities), and the turntable gets
  * buttons to choose its input and output sides.

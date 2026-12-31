@@ -6,6 +6,9 @@ M1 在 M0 数据骨架上补齐了 v0.21 设计总表里的全部 Java 逻辑，
 
 ## 规模
 
+> 注：下表为 M1 完成时（v0.21.0-m1 初版）的快照，保留作历史记录。之后 P0–P4 的修改与当前规模见
+> [README.md](../README.md)（规模行由 `tools/report_stats.py` 生成）与 [CHANGELOG.md](CHANGELOG.md)。
+
 | 项目 | 数量 |
 |---|---:|
 | Java 源文件 / 行数 | 72 / 8731 |

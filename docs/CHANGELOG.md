@@ -1,0 +1,169 @@
+# 变更记录（CHANGELOG）
+
+本文件记录 v0.21.0-m1 之后按复查优先级（P0–P4）完成的修改。每一项都写明根因、改法、验证与产物；
+当前功能规格、构建方式与已知缺口见 [README.md](../README.md)，M1 时期的实现过程见 [M1_REPORT.md](M1_REPORT.md)。
+
+## P0 修复记录（2026-12-27）
+
+接手复查后修复的 4 项 P0 问题（只改 Java 代码与中英文语言文件，不涉及数据包、注册名或存档格式）：
+
+- **GUI 数值 16 位截断**：原版 `ContainerData` 经 `ClientboundContainerSetDataPacket` 以 `writeShort` 下发，
+  超过 32767 的值到客户端会被截断——机器 50,000 FE、能量输入仓 200,000 FE、能量输出仓 / 高级激光接收器
+  200,000,000 FE、太阳环总发电 2,100,000,000 FE/t 都会显示成错值或负数（能量条比例错乱、悬停 FE 出现负数）。
+  新增 `menu/PackedData.java`：服务端把每个 32 位值拆成低/高两个 16 位槽（`PackedData.pack`），客户端用
+  `PackedData.View` 还原；`MachineBlockEntity` / `HatchBlockEntity` / `ControllerBlockEntity` 的 `containerData()`、
+  三个 `*Menu` 客户端 `SimpleContainerData` 的槽数、`MachineScreen` / `HatchScreen` / `ControllerScreen` 的读取
+  全部切换（`GuiLayout` 里的 `M_*`/`H_*`/`C_*` 仍为逻辑索引）。已用独立小程序模拟“服务端写 short → 客户端读回”
+  验证 0 / 32767 / 32768 / 50000 / 200000 / 200000000 / 2100000000 / 2147483647 / 负数 全部往返一致。
+- **多方块校验原因本地化**：`MultiblockValidator` 原先硬编码的 7 条中文提示改为 `Reason`（语言键 + 可翻译参数，
+  方块名直接传 `block.getName()` 由客户端本地化），`SyncControllerStatusPayload` 改为传输 `Component`
+  （`ComponentSerialization.STREAM_CODEC`），`ClientPayloadHandler` 与 `ControllerScreen` 同步改为组件缓存/渲染；
+  中英文各新增 7 个 `gui.ad_astra_dyson.reason.*` 键（各 335 键）。英文客户端不再出现中文校验提示，也不再在服务端
+  解析方块名。
+- **装货路径按返回值扣减**：`ControllerBlockEntity` 的发射台从物品输入仓装载模块（`tickLaunchPad` 第 2b 步）与
+  玩家手持右键装载（`onPlayerUseItem`）原先忽略 `acceptPayload` 的返回值；现在未被接受时把模块放回输入仓
+  （放不下则掉落在控制器上方）或提示已满，不再无条件扣减物品。
+- **电解机流体能力修正**：`MachineBlockEntity.getFluidHandler` 的 `getTankCapacity(t)` 对 1/2 号罐都返回 1 号罐
+  容量，改为按 0/1/2 分别返回三个罐的容量（三个罐同为 4000 mB，此前未暴露）。
+- **产物与测试服同步**：重新构建 `dist/ad_astra_dyson-0.21.0-m1.jar` 并更新同名 `.sha256`
+  （此前 jar 于 15:22 重建、校验文件仍停在 13:43 的旧值，已修正；同时删除多余的 `dist/.sha256`）；
+  新 sha256 为 `c6a501c3238c18d7b64ac1cf3289fc8dc7860ca3c94911f5959012333994903a`；
+  测试服 `E:/adastra_test_server/mods/ad_astra_dyson-0.21.0-m1.jar` 已同步为同一文件。
+- **验证**：`./gradlew compileJava --offline`、`./gradlew build --offline` 通过（169 个 class）；
+  带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.019s)!`、无 ERROR；`PackedData` 往返测试全部通过。
+  客户端实机观感（FE 条悬停数值、英文校验提示、拖拽填充仍正常）待玩家确认。
+
+## P1 修复记录（2026-12-31）
+
+第二轮工程化打磨，处理接手复查中的 4 项 P1 问题（不改数据包、注册名或存档格式；NBT 键与网络载荷字段保持不变）：
+
+- **拆分上帝类（控制器与单方块机器）**：
+  - 新增 `ControllerLogic` 接口与 8 个实现：`AssemblerLogic`（框架组装机 / 太阳帆组装机 / 装配台共用）、
+    `FuelTowerLogic`、`DeconstructorLogic`、`LaserReceiverLogic`、`StationReceiverLogic`、`LaunchMatrixLogic`、
+    `LaunchPadLogic`、`TurntableLogic`。`ControllerBlockEntity` 只保留结构校验、索引、能量/物品/流体槽、持久化、
+    GUI 数据与玩家交互，1617 → 1054 行。
+  - 新增 `MachineLogic` 接口与 5 个实现：`FrameCutterLogic`、`LavaFurnaceLogic`、`FluidTransposerLogic`、
+    `ElectrolyzerLogic`、`CrusherLogic`。`MachineBlockEntity` 只保留共享状态、能力、菜单与持久化，844 → 475 行。
+- **配方单一数据源**：新增 `recipe/MachineProcess`（数据记录）与 `recipe/ProcessTable`（全部机器/多方块工艺的
+  耗时、FE/t、输入输出与配方 id）。控制器/机器的运行逻辑、`IntegrationContent`、`RecipeFill`、JEI/EMI 现在读同一张表
+  （此前同一组数值在方块实体字面量、`IntegrationContent` 副本与 JEI/EMI 文案里各写一份）。顺带修正由此暴露的一处不一致：
+  流体转置机“倒空桶”原先在进度期间按 10 FE/t 扣电，而配方页写的是 20 tick / 0 FE/t，现在运行时按 0 FE/t 执行，与配方页一致。
+- **JEI/EMI 共享布局**：新增 `compat/ProcessLayout`（槽位间距、行 y、箭头/输出列偏移、按配方动态算宽度、耗时能耗文案），
+  JEI 的 `ProcessCategory`/`CrusherCategory` 与 EMI 的 `ProcessEmiRecipe` 共用，删除两边各一份的宽度公式；
+  粉碎机 40 tick / 20 FE/t 改读 `ProcessTable.CRUSHER_TICKS` / `CRUSHER_ENERGY`。
+- **静态全局索引改为按服务器生命周期管理**：新增 `world/ControllerIndex`（按 `MinecraftServer` 弱引用持有）：
+  转台改为按 7×7 足印 49 格哈希索引（原实现每次查询遍历整个维度的转台）、接口仓与空间站接收器按维度索引、
+  强加载区块引用计数统一在此维护；服务器停止时丢弃，维度卸载时清理（`ModServerEvents` 新增 `LevelEvent.Unload` 处理）。
+  `EnergyNetwork` 的每 tick 状态同样改为按服务器持有，并在服务器停止与维度卸载时清理（此前 `EnergyNetwork` 的状态从未清理）。
+- **版本控制、可重复自检与构建可移植性**：
+  - 初始化 git 仓库（基线提交 `fa0af1e`：v0.21.0-m1 + P0 修复）；`.gitignore` 增加 `__pycache__/`、`*.pyc`。
+  - 新增 `src/test/java/com/adastra/dyson/SelfTest.java` 与 Gradle 任务 `selfTest`（纯 Java、无 JUnit 依赖，
+    `build`/`check` 自动执行）：覆盖 `PackedData` 16 位往返（16 个边界值）、太阳环 4 阶段状态机与 21 亿预算、
+    `MachineProcess` 耗时文案、`ProcessLayout` 布局数值、中英文语言键集合一致且 Java 中引用的每个
+    `gui./jei.ad_astra_dyson.*` 字面键都存在；当前 65 项检查全部通过。
+  - `build.gradle` 的本地 Maven 镜像不再写死：`-PlocalMavenMirror=...` 或环境变量 `LOCAL_MAVEN_MIRROR` 覆盖，
+    默认仍为 `E:/workspace/m2seed`，目录不存在时不重定向；`gradle.properties` 移除写死的
+    `org.gradle.java.home=D:\java1`，改由 `JAVA_HOME` 提供 JDK 21。
+- **验证**：`./gradlew selfTest --offline` 65/65 通过；`./gradlew build --offline` 通过（含 selfTest，
+  jar 1,003,928 字节，新 sha256 `b612a60aafce6cf75c9e32d22cde0152490ec1f5c0dc863c44164c7afa4c7077`，
+  `dist/` 与测试服 `mods/` 已同步）；带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.634s)!`、无 ERROR/异常。
+  服务端启动已加载新的逻辑类与网络注册；实机玩法回归（机器/控制器工艺、转台路由、跨维度强加载、JEI/EMI 页面）仍待玩家确认。
+
+## P2 修复记录（2026-12-31）
+
+第三轮性能打磨，处理接手复查中的 5 项 P2 热点（行为与存档格式不变）：
+
+- **太阳站融化扫描（`SolarStation.meltForeignBlocks`）**：原先每 10 tick 对每名玩家把 33×33 每一列都从
+  `minY-1` 一路扫到 `minBuildHeight`（约 118 格）判断“下方是否有日冕合金”，单玩家单次约 13 万次方块查询。
+  现在改为**按列惰性探测**：只有该列在扫描窗口内真的出现非空气、非合金方块时才向下探测；纯空气列和最低方块
+  就是合金的列完全不向下扫，扫描位置改用可复用的 `MutableBlockPos`。玩家站在 15×15 站台上时单次查询量从约
+  15 万降到约 6 千（约 25 倍），融化规则与顺序保持不变。
+- **能量管网拓扑缓存（`EnergyNetwork`）**：原先每 tick 每张管网都要重新 BFS 建图并做邻居能力查询。现在把管网形状
+  （管道列表、端点位置+面、管道种类）按（服务器, 维度, 起点）缓存，只有管道/相邻方块增删
+  （`EnergyPipeBlock.updateShape`、`EnergyConduitBlock.onPlace/onRemove`）才通过 epoch 失效重建；端点能力与
+  凛冰缓冲每 tick 仍重新解析，吞吐量按当前配置每 tick 由管道种类推导（改配置无需重建拓扑）。
+  静态基地每 tick 不再做 BFS 与邻居扫描。
+- **粉碎机配方索引（`MachineBlockEntity`）**：`findCrushingRecipe` 原先每次遍历全部 `RecipeType.CRAFTING` 配方
+  （粉碎机每 tick、界面每次点击都调）。现在按 `RecipeManager` 实例缓存 `List<CrushingRecipe>`（`WeakHashMap`，
+  数据包重载、客户端与服务端各自的 RecipeManager 自动区分），粉碎机每 tick 只在粉碎配方小列表里匹配原料。
+- **投影渲染（`ProjectionRenderer`）**：原先每帧对整套蓝图做 `getBlockState` 扫描、每帧新建 `GhostBuffer`、
+  每帧发一次动作栏消息，Jade 每次射线检测再全量扫一遍并 `shape.clip`。现在每客户端 tick 扫描一次生成 `Scan`
+  快照（当前层、待渲染幽灵方块、已完成数、剩余层数），渲染器与 `targetedGhost()` 共用；动作栏只在内容变化时
+  重建，并每 2 秒续发一次避免淡出；`GhostBuffer` 在底层 buffer source 不变时复用。显示内容与逐帧刷新时一致。
+- **载荷路由（`PayloadRouting` / `PayloadModuleEntity`）**：原先每个载荷每 4 tick 重跑一次 BFS，
+  `isNodeOccupied` 每次做 17×17×17 的 `getEntitiesOfClass` AABB 查询。现在：
+  - 路由按（服务器, 维度, 起点节点, 模块类型）缓存 20 tick；终点为消费者的路由复用时先确认该消费者仍能接收，
+    否则立即重算；轨道/控制器/接口仓的放置、拆除、邻接变化（`HeavyRailBlock` / `HatchBlock` / `ControllerBlock`）
+    与转台成型、换向会通过 epoch 立即失效缓存。
+  - 新增 `world/PayloadOccupancy`：载荷实体在 `currentNode`/`nextNode` 每次变化（生成、发车、到达、恢复、读档）
+    及 `remove()` 时登记/注销所占节点，`isNodeOccupied` 变为哈希查询并惰性清理已移除实体的残留项；
+    索引按服务器持有，停服与维度卸载时清理。
+- **验证**：`./gradlew selfTest --offline` 65/65 通过；`./gradlew build --offline` 通过（jar 1,018,810 字节，
+  新 sha256 `933c17d6d2c2e14cf07d9f242746cdc9a778d465dc5c16e01c6e5dcfdeded656`，`dist/` 与测试服 `mods/` 已同步）；
+  带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.012s)!`、无 ERROR/异常。性能改动均为行为等价优化，
+  实机需回归：能量管道（含凛冰缓冲）、粉碎机、投影仪 + Jade、载荷传送/转台、太阳站融化。
+
+## P3 修复记录（2026-12-31）
+
+第四轮内容与体验打磨，处理接手复查中的 4 项 P3 问题（其中第 4 项的语言部分 P0 已处理校验原因，本轮补充说明）：
+
+- **发射台可见火箭与升空动画**：
+  - 新增 `client/LaunchPadRenderer`：发射台停放运载火箭时用与物品相同的 1:1 立体模型（`LaunchVehicleModel`）
+    在 5×5 发射台中心竖直渲染火箭（喷口落在台面 y+1，箭尖约在控制器上方 11.75 格），朝向跟随控制器正面。
+  - 新增 `ControllerRenderer`（取代原 `TurntableRenderer`）统一渲染所有控制器方块实体：转台画圆盘、发射台交给
+    `LaunchPadRenderer`；渲染包围盒覆盖整个 7×7 圆盘 / 5×5 台面与 14 格高度，避免控制器本体在视锥外时被剔除。
+  - 升空动画：`ControllerBlockEntity` 新增 `liftTicks`（`LIFT_ANIMATION_TICKS = 30`，随更新包/存档同步）；发射成功时
+    置为 30，`LaunchPadLogic` 每 tick 递减并同步，渲染器按 `0.5·18·t²` 加速上升；发射台未成型时动画清零。
+  - 倒计时反馈：开始倒计时在台面中心播放 `BEACON_POWER_SELECT`；倒计时期间每 4 tick 冒烟、最后 1 秒加火焰与更多烟雾；
+    原发射粒子/音效改为从台面中心（而非控制器位置）发出。
+- **多方块操作音效 / 粒子与转台缓动**：
+  - 新增 `blockentity/ControllerEffects`：组装机完成（铁砧声 + 电火花）、拆解机完成（砂轮声 + 暴击粒子）、
+    燃料合成塔完成（酿造声 + 烟雾）、发射矩阵部署（烟花火箭声 + 末地烛/烟花粒子）、转台换向
+    （活塞声 + 圆盘上方一圈电火花）。均为服务端在结构处播放，不影响机器状态。
+  - 转台圆盘旋转由恒速 720°/s 改为运动学缓动：最大 720°/s、加速度 1440°/s²，按剩余角度计算可制动速度
+    （`min(MAX, sqrt(2·a·Δθ))`）自动加速/减速并精确停在目标侧，反向切换时先减速再反向（`ControllerRenderer`）。
+- **游戏内引导**：
+  - 新增 8 节点进度树 `data/ad_astra_dyson/advancement/main/`：`root`（特种钢锭）→ `frame_cutter`（框架切割机）→
+    `first_multiblock`（框架组装机）→ `frame_module` / `solar_sail` 与 `launch_vehicle`（运载火箭）→
+    `solar_alloy`（日冕合金锭）→ `advanced_receiver`（高级激光接收器，challenge 框）；均用 `inventory_changed` 触发，
+    中英文标题/描述各 16 条。
+  - Jade 信息扩展（`client/JadeControllerCompat` + `ProjectionJadePlugin` 服务端数据提供器）：能量管道显示
+    凛冰缓存（存量/容量 FE）与管网吞吐；控制器显示是否成型、未成型时的本地化校验原因（以 NBT 组件下发，客户端按自身语言渲染）
+    以及内部 FE 缓冲（激光接收器不打开界面即可看到储能）。此前「凛冰管道缓存没有专属显示」的已知缺口由此关闭。
+- **语言**：校验原因已在 P0 本地化；物品/界面/进度/Jade 文案仍只有中/英（其余语言回落英文），保留为已知缺口。
+- **验证**：`./gradlew selfTest --offline` 122/122 通过（新增 `jade.` 字面键检查与进度树检查：节点数、criteria、
+  parent 存在性、icon、标题/描述键在两种语言中存在）；`./gradlew build --offline` 通过（jar 1,037,297 字节，
+  新 sha256 `ca0f097f32133805128e99c83557b70390f94d49a96443ccdff88d1e760bbae8`，`dist/` 与测试服 `mods/` 已同步）；
+  带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.023s)!`、无 ERROR/异常（服务端加载 1969 个进度，含本模组 8 个）。
+  实机待确认：发射台火箭模型与升空动画、转台缓动与音效、进度树显示、Jade 管道/控制器提示。
+
+## P4 修复记录（2026-12-31）
+
+第五轮文档与交付物卫生，处理接手复查中的 3 项 P4 问题（不改代码逻辑与存档格式）：
+
+- **文档漂移修正**：
+  - `META-INF/neoforge.mods.toml` 描述由 “nine multiblock controllers” 更正为 “Five single-block FE machines … eleven
+    multiblock controllers …”，并同步修正 `tools/gen_m1.py` 里会写回该描述的模板字符串（避免重新生成时回退）。
+  - 过时注释：`ControllerScreen` / `ControllerMenu` 的 “ten multiblock controllers” → “eleven”，`HatchMenu` 的
+    “six hatch blocks” → “seven”；`ControllerBlock` 的 “nine” 已在 P2 修正。
+  - README 中多人测试服 jar 名改为实际使用的 `mods/ad_astra_dyson-0.21.0-m1.jar`。
+  - `docs/M1_REPORT.md` 顶部「规模」表加注：该表是 M1 完成时快照，当前规模见 README（脚本生成）与 CHANGELOG。
+- **README 拆分与规模指标脚本化**：
+  - 新增 `docs/CHANGELOG.md`：P0–P3 的完整记录从 README 移入（每项保留根因/改法/验证/产物），README 只留一段
+    「变更记录」摘要 + 链接；README 继续作为功能规格、构建方式与已知缺口的主文档。
+  - 新增 `tools/report_stats.py`：统计 Java 文件/行数、资源 JSON 分类计数、PNG（含 GUI）、中英语言键数，并把结果写入
+    README 中 `STATS:BEGIN/END` 标记之间的「规模（脚本生成）」行；`--update` 刷新、`--check` 校验是否过期（不一致返回 1）。
+    原先手写的资源计数行（多次出现漂移）已替换为该生成块。
+- **仓库与生成器卫生**：
+  - 新增 `tools/README.md`：逐个说明 9 个脚本的职责、覆盖范围与依赖，列出**手工维护的资源**（进度 JSON、手工追加的
+    语言键、太阳站维度/行星 JSON、控制器配方、除 `LaunchVehicleModel.java`/`ModRegistry.java` 骨架外的 Java 源码）。
+  - `tools/generate_data.py` 增加破坏性运行保护：检测到 `assets/` 或 `data/` 已存在时默认拒绝执行并提示会清空
+    M1–P4 资源与覆写 `ModRegistry.java` 骨架，需显式 `--force`；文档中明确不要对当前仓库运行。
+  - 删除 `tools/__pycache__/`（`.gitignore` 已忽略 `__pycache__/` 与 `*.pyc`）；`run/`、`build/`、`.gradle*/` 保持忽略不入库。
+- **产物校验复核**：`dist/ad_astra_dyson-0.21.0-m1.jar` 与同名 `.sha256` 一致（sha256
+  `28ebfeaeb22c9326462f12ea05a8824c43f42c94ca0bc269fc55726ccf125164`，因 `mods.toml` 描述修正重新打包，
+  1,037,301 字节），`dist/.sha256` 冗余副本已在 P0 删除，测试服 `mods/` 已同步为同一文件；
+  `python tools/report_stats.py --check` 通过。
+- **验证**：`./gradlew build --offline` 通过（含 `selfTest` 122/122；本轮只改注释/描述/文档与工具脚本，Java 逻辑未变，
+  行为与 P3 相同）；`python tools/report_stats.py --check` 输出 “README.md stats block is up to date”。
+  客户端与实机行为无变化，无需新增实机项。
