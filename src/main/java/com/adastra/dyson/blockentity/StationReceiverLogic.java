@@ -109,10 +109,10 @@ final class StationReceiverLogic implements ControllerLogic {
         double x = center.getX() + 0.5;
         double z = center.getZ() + 0.5;
         double nozzleY = center.getY() + 1.0 + rise + 0.4;
-        level.sendParticles(ParticleTypes.FLAME,
+        ControllerEffects.sendParticlesAround(level, center, ParticleTypes.FLAME,
                 x + (level.random.nextDouble() - 0.5) * 0.8, nozzleY, z + (level.random.nextDouble() - 0.5) * 0.8,
                 2, 0.05, 0.15, 0.05, 0.02);
-        level.sendParticles(ParticleTypes.LARGE_SMOKE,
+        ControllerEffects.sendParticlesAround(level, center, ParticleTypes.LARGE_SMOKE,
                 x + (level.random.nextDouble() - 0.5) * 1.0, nozzleY - 0.5, z + (level.random.nextDouble() - 0.5) * 1.0,
                 1, 0.08, 0.1, 0.08, 0.01);
     }
@@ -128,9 +128,11 @@ final class StationReceiverLogic implements ControllerLogic {
             double angle = (Math.PI * 2.0) * i / 24.0;
             double dx = Math.cos(angle) * 1.8;
             double dz = Math.sin(angle) * 1.8;
-            level.sendParticles(ParticleTypes.CLOUD, x + dx, y, z + dz, 1, dx * 0.35, 0.05, dz * 0.35, 0.02);
+            ControllerEffects.sendParticlesAround(level, center, ParticleTypes.CLOUD,
+                    x + dx, y, z + dz, 1, dx * 0.35, 0.05, dz * 0.35, 0.02);
         }
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, x, y + 0.2, z, 10, 1.2, 0.15, 1.2, 0.02);
+        ControllerEffects.sendParticlesAround(level, center, ParticleTypes.LARGE_SMOKE,
+                x, y + 0.2, z, 10, 1.2, 0.15, 1.2, 0.02);
     }
 
     /** Lift-off cue when the rocket leaves the station again. */
@@ -140,7 +142,8 @@ final class StationReceiverLogic implements ControllerLogic {
         double y = center.getY() + 1.2;
         double z = center.getZ() + 0.5;
         level.playSound(null, x, y, z, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.0F, 1.4F);
-        level.sendParticles(ParticleTypes.CLOUD, x, y, z, 12, 1.4, 0.1, 1.4, 0.02);
-        level.sendParticles(ParticleTypes.FIREWORK, x, y + 1.0, z, 10, 0.4, 0.6, 0.4, 0.06);
+        ControllerEffects.sendParticlesAround(level, center, ParticleTypes.CLOUD, x, y, z, 12, 1.4, 0.1, 1.4, 0.02);
+        ControllerEffects.sendParticlesAround(level, center, ParticleTypes.FIREWORK,
+                x, y + 1.0, z, 10, 0.4, 0.6, 0.4, 0.06);
     }
 }

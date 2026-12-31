@@ -344,6 +344,21 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return syncedHasRocket;
     }
 
+    /**
+     * True when a launch vehicle is physically parked on the pad (docked, structure formed and no
+     * lift-off / landing animation running). Used for the rocket collision box; checks the real
+     * slot on the server and the synced flag on the client so both sides agree.
+     */
+    public boolean hasParkedRocket() {
+        if (type.kind != MultiblockType.Kind.LAUNCH_PAD || !formed || liftTicks > 0) {
+            return false;
+        }
+        if (level != null && level.isClientSide) {
+            return syncedHasRocket;
+        }
+        return !rocket.getStackInSlot(0).isEmpty();
+    }
+
     /** Height (blocks) the rocket has risen during the launch pad ascent after {@code elapsedTicks}. */
     public static double liftRise(double elapsedTicks) {
         double seconds = elapsedTicks / 20.0;

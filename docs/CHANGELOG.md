@@ -249,3 +249,18 @@
   `./gradlew runServer --offline` 冒烟 `Done (2.143s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar`
   1,048,623 字节，sha256 `3a231077a48424cbcc2e86587729ad2eca7086070878470ec6dc68f427828a86`，`.sha256` 与测试服 `mods/`
   已同步，README 规模行已刷新。界面输入与跨频道配对的实际观感待用户实机确认。
+
+## 修正：火箭碰撞体积与高空尾迹消失（2027-01-01 07:40，实机反馈）
+
+- **停放火箭碰撞体积**：`ControllerBlockEntity.hasParkedRocket()`（成型、已停放且 `liftTicks == 0`；服务端读火箭槽、客户端读同步的 `HasRocket`），
+  `ControllerBlock.getCollisionShape` 在发射台停放火箭时返回「控制器整格 + 火箭碰撞箱」的并集（按朝向缓存；半宽 1.125 格 ≈ 助推器外缘，
+  高度 10.75 格 = 喷口落在台面 y+1 到箭尖；中心为台面中心 = 控制器前方 2 格）。玩家/实体无法穿过停放或倒计时中的火箭；
+  升空/飞行/降落动画期间不启用，落地停稳后恢复；拆结构/取走火箭立即消失。
+- **升空尾迹提前消失**：原版 `ServerLevel.sendParticles` 只发给距粒子位置 32 格内的玩家，火箭爬升超过 ~32 格后尾迹就没了。
+  新增 `ControllerEffects.sendParticlesAround`：遍历同维度玩家，对距发射台/接收模块中心 128 格（水平距离）内的玩家用
+  `ServerLevel.sendParticles(player, type, true, ...)` 逐个直发（不看粒子高度）。发射台倒计时/发射/升空与降落尾迹/落地烟尘、
+  空间站接收模块下降/着陆/起飞尾迹全部改走该助手，火箭升到 ~98 格全程可见。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 122/122）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.875s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,050,109 字节，sha256
+  `398ac270bd438ed22810e947d788fa98cf81c5b27d213a570cde51d7c258ef6f`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  碰撞手感（能否被火箭挡住、能否站在旁边）与高空尾迹的实机观感待用户确认。

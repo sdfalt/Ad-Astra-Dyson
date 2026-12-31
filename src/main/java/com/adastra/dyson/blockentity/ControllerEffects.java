@@ -1,8 +1,10 @@
 package com.adastra.dyson.blockentity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 
@@ -12,7 +14,28 @@ import net.minecraft.sounds.SoundSource;
  * never affect the machine state.
  */
 final class ControllerEffects {
+    /** Horizontal radius (blocks) around a launch pad / station module that receives its particles. */
+    private static final double EFFECT_RANGE = 128.0;
+
     private ControllerEffects() {
+    }
+
+    /**
+     * Sends a particle burst to every player around {@code center}, whatever the particle's height.
+     * Vanilla {@code ServerLevel#sendParticles} only reaches players within 32 blocks of the
+     * particle position, so the trail of a rocket climbing towards ~98 blocks vanished above
+     * ~32 blocks; sending the packet to each nearby player directly keeps the whole ascent visible.
+     */
+    static void sendParticlesAround(ServerLevel level, BlockPos center, ParticleOptions type,
+                                    double x, double y, double z, int count,
+                                    double dx, double dy, double dz, double speed) {
+        for (ServerPlayer player : level.players()) {
+            double ox = player.getX() - (center.getX() + 0.5);
+            double oz = player.getZ() - (center.getZ() + 0.5);
+            if (ox * ox + oz * oz <= EFFECT_RANGE * EFFECT_RANGE) {
+                level.sendParticles(player, type, true, x, y, z, count, dx, dy, dz, speed);
+            }
+        }
     }
 
     /** Assembler (frame / sail / launch vehicle) finished a craft. */

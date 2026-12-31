@@ -203,10 +203,10 @@ final class LaunchPadLogic implements ControllerLogic {
         double x = center.getX() + 0.5;
         double z = center.getZ() + 0.5;
         double nozzleY = center.getY() + 1.0 + rise + 0.4;
-        level.sendParticles(ParticleTypes.FLAME,
+        ControllerEffects.sendParticlesAround(level, center, ParticleTypes.FLAME,
                 x + (level.random.nextDouble() - 0.5) * 0.8, nozzleY, z + (level.random.nextDouble() - 0.5) * 0.8,
                 2, 0.05, 0.15, 0.05, 0.02);
-        level.sendParticles(ParticleTypes.LARGE_SMOKE,
+        ControllerEffects.sendParticlesAround(level, center, ParticleTypes.LARGE_SMOKE,
                 x + (level.random.nextDouble() - 0.5) * 1.0, nozzleY - 0.5, z + (level.random.nextDouble() - 0.5) * 1.0,
                 1, 0.08, 0.1, 0.08, 0.01);
     }
@@ -222,9 +222,11 @@ final class LaunchPadLogic implements ControllerLogic {
             double angle = (Math.PI * 2.0) * i / 24.0;
             double dx = Math.cos(angle) * 1.8;
             double dz = Math.sin(angle) * 1.8;
-            level.sendParticles(ParticleTypes.CLOUD, x + dx, y, z + dz, 1, dx * 0.35, 0.05, dz * 0.35, 0.02);
+            ControllerEffects.sendParticlesAround(level, center, ParticleTypes.CLOUD,
+                    x + dx, y, z + dz, 1, dx * 0.35, 0.05, dz * 0.35, 0.02);
         }
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, x, y + 0.2, z, 10, 1.2, 0.15, 1.2, 0.02);
+        ControllerEffects.sendParticlesAround(level, center, ParticleTypes.LARGE_SMOKE,
+                x, y + 0.2, z, 10, 1.2, 0.15, 1.2, 0.02);
     }
 
     /** Smoke while the countdown runs, with a stronger flame/smoke plume during the last second. */
@@ -237,11 +239,11 @@ final class LaunchPadLogic implements ControllerLogic {
         double x = center.getX() + 0.5;
         double y = center.getY() + 1.0;
         double z = center.getZ() + 0.5;
-        level.sendParticles(ParticleTypes.CLOUD,
+        ControllerEffects.sendParticlesAround(level, center, ParticleTypes.CLOUD,
                 x + (level.random.nextDouble() - 0.5) * 1.6, y, z + (level.random.nextDouble() - 0.5) * 1.6,
                 ignition ? 3 : 1, 0.05, 0.05, 0.05, 0.01);
         if (ignition) {
-            level.sendParticles(ParticleTypes.FLAME,
+            ControllerEffects.sendParticlesAround(level, center, ParticleTypes.FLAME,
                     x + (level.random.nextDouble() - 0.5) * 1.2, y + 0.1, z + (level.random.nextDouble() - 0.5) * 1.2,
                     1, 0.05, 0.05, 0.05, 0.01);
         }
@@ -287,9 +289,12 @@ final class LaunchPadLogic implements ControllerLogic {
             double ox = (level.random.nextDouble() - 0.5) * 2.4;
             double oz = (level.random.nextDouble() - 0.5) * 2.4;
             double oy = level.random.nextDouble() * 3.0;
-            level.sendParticles(ParticleTypes.LARGE_SMOKE, x + ox, y + oy, z + oz, 1, 0.0, 0.04, 0.0, 0.01);
-            level.sendParticles(ParticleTypes.FLAME, x + ox * 0.5, y + oy * 0.5, z + oz * 0.5, 1, 0.0, 0.02, 0.0, 0.005);
+            ControllerEffects.sendParticlesAround(level, pos, ParticleTypes.LARGE_SMOKE,
+                    x + ox, y + oy, z + oz, 1, 0.0, 0.04, 0.0, 0.01);
+            ControllerEffects.sendParticlesAround(level, pos, ParticleTypes.FLAME,
+                    x + ox * 0.5, y + oy * 0.5, z + oz * 0.5, 1, 0.0, 0.02, 0.0, 0.005);
         }
-        level.sendParticles(ParticleTypes.FIREWORK, x, y + 2.5, z, 24, 0.5, 0.5, 0.5, 0.08);
+        ControllerEffects.sendParticlesAround(level, pos, ParticleTypes.FIREWORK,
+                x, y + 2.5, z, 24, 0.5, 0.5, 0.5, 0.08);
     }
 }

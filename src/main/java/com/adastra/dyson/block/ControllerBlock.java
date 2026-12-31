@@ -13,6 +13,7 @@ import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
@@ -25,12 +26,26 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 /** One of the eleven dedicated multiblock controllers. */
 public class ControllerBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    /** Half width of the parked launch vehicle's collision box (boosters reach 18 px = 1.125 blocks). */
+    private static final double ROCKET_HALF_WIDTH = 1.125;
+    /** Height of the pad floor (top of the bottom layer) above the controller block position. */
+    private static final double ROCKET_FLOOR_Y = 1.0;
+    /** Height of the launch vehicle model: 172 px = 10.75 blocks (nozzles on the pad floor to the nose tip). */
+    private static final double ROCKET_HEIGHT = 10.75;
     private final MultiblockType type;
+    /** Collision shape of the controller block plus the parked rocket, cached per facing. */
+    private final Map<Direction, VoxelShape> rocketShapes = new EnumMap<>(Direction.class);
 
     public ControllerBlock(Properties properties, MultiblockType type) {
         super(properties);
@@ -66,6 +81,30 @@ public class ControllerBlock extends BaseEntityBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new ControllerBlockEntity(pos, state);
+    }
+
+    /**
+     * Adds the parked launch vehicle's collision box (about 2.25 x 2.25 x 10.75 blocks, centred on
+     * the 5x5 pad two blocks in front of the controller) while a vehicle is docked and not in a
+     * lift-off / landing animation, so players and entities cannot walk through the rocket.
+     */
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        if (type.kind == MultiblockType.Kind.LAUNCH_PAD
+                && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller
+                && controller.hasParkedRocket()) {
+            return rocketShapes.computeIfAbsent(state.getValue(FACING), this::rocketShape);
+        }
+        return super.getCollisionShape(state, level, pos, context);
+    }
+
+    /** Full controller block plus the rocket box standing on the pad centre in front of it. */
+    private VoxelShape rocketShape(Direction facing) {
+        double cx = facing.getStepX() * 2 + 0.5;
+        double cz = facing.getStepZ() * 2 + 0.5;
+        VoxelShape rocket = Shapes.box(cx - ROCKET_HALF_WIDTH, ROCKET_FLOOR_Y, cz - ROCKET_HALF_WIDTH,
+                cx + ROCKET_HALF_WIDTH, ROCKET_FLOOR_Y + ROCKET_HEIGHT, cz + ROCKET_HALF_WIDTH);
+        return Shapes.or(Shapes.block(), rocket);
     }
 
     @Override
