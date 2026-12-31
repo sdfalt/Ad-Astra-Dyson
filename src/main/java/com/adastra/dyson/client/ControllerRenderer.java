@@ -26,6 +26,9 @@ import java.util.Map;
  * Client renderer for every controller block entity: dispatches to the rotating 7x7 turntable disc
  * or to the launch pad's docked rocket.
  *
+ * <p>Also draws the launch pad and space station receiver rocket animations
+ * ({@link RocketAnimationRenderer}).</p>
+ *
  * <p>The turntable disc is a single textured thin slab (one 112x112 texture holding the 7x7 tile
  * pattern) drawn as an axis-aligned box, so the top face is flat and free of per-block seams or
  * z-fighting with the casing below. It turns smoothly toward the configured output side with a
@@ -53,10 +56,10 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
     private static final Map<BlockPos, Spin> SPINS = new HashMap<>();
     private static final Map<BlockPos, Long> LAST_FRAME_NANOS = new HashMap<>();
 
-    private final LaunchPadRenderer launchPadRenderer;
+    private final RocketAnimationRenderer rocketRenderer;
 
     public ControllerRenderer(BlockEntityRendererProvider.Context context) {
-        this.launchPadRenderer = new LaunchPadRenderer(context);
+        this.rocketRenderer = new RocketAnimationRenderer(context);
     }
 
     /**
@@ -83,6 +86,13 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
                     center.getX() + 3.0, be.getBlockPos().getY() + 122.0,
                     center.getZ() + 3.0);
         }
+        if (be.type().kind == MultiblockType.Kind.STATION_RECEIVER) {
+            BlockPos center = be.stationCenter();
+            // Covers the arrival descent (starts 60 blocks up) and the return flight (~72 blocks up).
+            return new AABB(center.getX() - 3.0, be.getBlockPos().getY(), center.getZ() - 3.0,
+                    center.getX() + 4.0, be.getBlockPos().getY() + 90.0,
+                    center.getZ() + 4.0);
+        }
         return new AABB(be.getBlockPos());
     }
 
@@ -90,7 +100,11 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
     public void render(ControllerBlockEntity be, float partialTick, PoseStack poseStack, MultiBufferSource buffer,
                        int packedLight, int packedOverlay) {
         if (be.type().kind == MultiblockType.Kind.LAUNCH_PAD) {
-            launchPadRenderer.render(be, partialTick, poseStack, buffer, packedLight, packedOverlay);
+            rocketRenderer.renderLaunchPad(be, partialTick, poseStack, buffer, packedLight, packedOverlay);
+            return;
+        }
+        if (be.type().kind == MultiblockType.Kind.STATION_RECEIVER) {
+            rocketRenderer.renderStationReceiver(be, partialTick, poseStack, buffer, packedLight, packedOverlay);
             return;
         }
         if (be.type().kind != MultiblockType.Kind.TURNTABLE || !be.isFormed() || be.getLevel() == null) {

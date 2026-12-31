@@ -185,3 +185,28 @@
 - 验证：`./gradlew build --offline` 通过（`selfTest` 122/122）；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,037,662 字节，
   sha256 `67fdd890182aec0af83d4789cf0a8b6ba8a9a14f19d302eabe210e601cfb90b9`，`.sha256` 与测试服 `mods/` 已同步。
   实机观感（火箭朝向、升空高度与时长、尾迹）待用户确认。
+
+### P3 修正二（2026-12-31 20:30，实机反馈：升空卡顿、返回落地、空间站着陆/返回动画）
+
+- 用户反馈：升空动画一卡一卡；希望火箭飞走后隔几秒再回来并带落地效果；空间站一侧也要有着陆与返回动画。
+- **升空卡顿根因与修正**：原先服务端每 2 tick 用方块更新包同步一次 `liftTicks`（10 Hz），渲染器按该值计算高度，
+  所以每 100 ms 跳一格。现在服务端只在动画开始与结束时同步；客户端渲染器为每个控制器位置维护本地动画时钟
+  （`Anim(startTick, remainingAtStart)`，以客户端 `gameTime + partialTick` 连续计时；服务端计时器被重新置满时
+  视为新一次发射/到达并重启本地时钟），逐帧插值位置，运动完全平滑。服务端粒子尾迹仍按 20 Hz 跟随同一公式。
+- **发射台完整往返（170 tick / 8.5 秒）**：`LIFT_ASCENT_TICKS=70`（加速上升至约 98 格）→ `LIFT_AWAY_TICKS=50`
+  （飞行中，火箭不可见、无尾迹）→ `LIFT_LANDING_TICKS=50`（减速下降回台面，`liftLandingRise` 缓出曲线，落地速度为 0）。
+  落地时播放重物落地声 `ANVIL_LAND` + 一圈尘土 `CLOUD` 与 `LARGE_SMOKE`（`LaunchPadLogic.landingEffects`），随后火箭
+  重新停回发射台（可复用）。上升与下降阶段每 tick 在喷口处喷火焰/浓烟尾迹。
+- **空间站接收模块的着陆与返回动画（150 tick / 7.5 秒）**：`ControllerBlockEntity` 新增 `arrivalTicks`
+  （`ARRIVAL_DESCENT_TICKS=50` 从 60 格高空缓出下降 → `ARRIVAL_LANDED_TICKS=40` 停在模块中央卸货 →
+  `ARRIVAL_ASCENT_TICKS=60` 加速升空返回），由 `SpaceStationHelper.launch → enqueueRocketCargo` 触发并在开始/结束时同步；
+  `StationReceiverLogic` 负责计时、着陆声/尘环、起飞声/烟雾、升降尾迹，并把**货舱卸载改为着陆后才开始**
+  （`ARRIVAL_DESCENT_TICKS` 之后才从 `inboundCargo` 取货，发射期间货物不再提前冒出）；动画进行中再次发射只排队、不重启动画。
+  着陆点为 7×7 无顶盖接收模块的中心（`stationCenter()` = 控制器前方 3 格），火箭从顶部开口落入模块内部。
+- **渲染器合并**：`LaunchPadRenderer` 改为 `RocketAnimationRenderer`，同时负责发射台与空间站接收模块的火箭动画
+  （共用一个模型与绘制方法；按火箭当前高度采样光照，夜里高空仍受天光照明）；`ControllerRenderer` 为空间站接收模块
+  增加渲染包围盒（高 90 格，覆盖 60 格降落起点与 72 格升空终点）。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 122/122）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.166s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,041,965 字节，sha256
+  `bba68e83efbf13b3e69cf0730968cc32c0a7362af32f555df417598f7354a5b9`，`.sha256` 与测试服 `mods/` 已同步，
+  README 规模行已刷新。动画平滑度、往返落地与空间站动画的实机观感待用户确认。

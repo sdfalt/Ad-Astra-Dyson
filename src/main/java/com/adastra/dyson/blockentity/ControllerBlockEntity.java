@@ -79,10 +79,30 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     public static final int ENERGY_CAPACITY = 200_000;
     /** Internal buffer of the advanced laser receiver, big enough to pass 200,000,000 FE/t each tick. */
     public static final int ADVANCED_ENERGY_CAPACITY = 200_000_000;
-    /** Length of the launch pad lift-off animation in ticks (client-side rocket ascent, 3.5 s). */
-    public static final int LIFT_ANIMATION_TICKS = 70;
-    /** Upward acceleration (blocks / s^2) of the lift-off animation, shared by renderer and smoke trail. */
+    // ---- launch pad lift-off / return animation (the reusable rocket lands back on the pad) ----
+    /** Ascent phase: accelerating climb away from the pad (3.5 s). */
+    public static final int LIFT_ASCENT_TICKS = 70;
+    /** In-flight gap between leaving the pad and starting the descent back (2.5 s). */
+    public static final int LIFT_AWAY_TICKS = 50;
+    /** Landing phase: decelerating descent back onto the pad (2.5 s). */
+    public static final int LIFT_LANDING_TICKS = 50;
+    /** Total launch pad animation length (ascent + away + landing, 8.5 s). */
+    public static final int LIFT_ANIMATION_TICKS = LIFT_ASCENT_TICKS + LIFT_AWAY_TICKS + LIFT_LANDING_TICKS;
+    /** Upward acceleration (blocks / s^2) of the ascent, shared by renderer and smoke trail. */
     public static final double LIFT_ACCELERATION = 16.0;
+
+    // ---- station receiver arrival / return animation ----
+    /** Descent from the sky down onto the station receiving module (2.5 s). */
+    public static final int ARRIVAL_DESCENT_TICKS = 50;
+    /** Dwell on the pad while the cargo is unloaded (2 s). */
+    public static final int ARRIVAL_LANDED_TICKS = 40;
+    /** Return flight: accelerating climb away from the station (3 s). */
+    public static final int ARRIVAL_ASCENT_TICKS = 60;
+    /** Total station arrival animation length (descent + landed + ascent, 7.5 s). */
+    public static final int ARRIVAL_ANIMATION_TICKS =
+            ARRIVAL_DESCENT_TICKS + ARRIVAL_LANDED_TICKS + ARRIVAL_ASCENT_TICKS;
+    /** Height above the pad where the arriving rocket starts its descent. */
+    public static final double ARRIVAL_START_HEIGHT = 60.0;
     private static final int LAUNCH_ENERGY = 2_000;
 
     private final MultiblockType type;
@@ -140,6 +160,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     int maxProgress = 1;
     /** Remaining ticks of the launch pad lift-off animation (0 when idle). */
     int liftTicks;
+    /** Remaining ticks of the station receiver arrival animation (0 when idle). */
+    int arrivalTicks;
     int activeModule = -1;
     ItemStack pendingOutput = ItemStack.EMPTY;
     final List<ItemStack> pendingOutputs = new ArrayList<>();
@@ -257,14 +279,45 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return worldPosition.offset(facing.getStepX() * 2, 0, facing.getStepZ() * 2);
     }
 
+    /** Centre of the 7x7 station receiving module footprint (same y as the controller), three blocks in front. */
+    public BlockPos stationCenter() {
+        Direction facing = getBlockState().getValue(ControllerBlock.FACING);
+        return worldPosition.offset(facing.getStepX() * 3, 0, facing.getStepZ() * 3);
+    }
+
     /** Remaining ticks of the launch pad lift-off animation; 0 when no rocket is lifting off. */
     public int liftTicks() {
         return liftTicks;
     }
 
-    /** Height (blocks) the rocket has risen after {@code elapsedTicks} of lift-off animation. */
+    /** Remaining ticks of the station receiver arrival animation; 0 when no rocket is arriving. */
+    public int arrivalTicks() {
+        return arrivalTicks;
+    }
+
+    /** Height (blocks) the rocket has risen during the launch pad ascent after {@code elapsedTicks}. */
     public static double liftRise(double elapsedTicks) {
         double seconds = elapsedTicks / 20.0;
+        return 0.5 * LIFT_ACCELERATION * seconds * seconds;
+    }
+
+    /** Height of the rocket above the pad during the landing phase ({@code landingElapsed} in ticks). */
+    public static double liftLandingRise(double landingElapsed) {
+        double u = Math.min(1.0, Math.max(0.0, landingElapsed / LIFT_LANDING_TICKS));
+        return liftRise(LIFT_ASCENT_TICKS) * (1.0 - u) * (1.0 - u);
+    }
+
+    /** Height of the rocket above the station receiver pad during the arrival animation. */
+    public static double arrivalRise(double elapsedTicks) {
+        if (elapsedTicks < ARRIVAL_DESCENT_TICKS) {
+            double u = Math.max(0.0, elapsedTicks / ARRIVAL_DESCENT_TICKS);
+            return ARRIVAL_START_HEIGHT * (1.0 - u) * (1.0 - u);
+        }
+        double afterLanding = elapsedTicks - ARRIVAL_DESCENT_TICKS - ARRIVAL_LANDED_TICKS;
+        if (afterLanding <= 0.0) {
+            return 0.0;
+        }
+        double seconds = afterLanding / 20.0;
         return 0.5 * LIFT_ACCELERATION * seconds * seconds;
     }
 
@@ -398,6 +451,11 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         ItemStack template = PayloadModules.stackFor(payloadType);
         for (int i = 0; i < count; i++) {
             inboundCargo.add(template.copyWithCount(1));
+        }
+        // Start the arrival animation (descent, unload dwell, return flight) on the receiving module.
+        if (arrivalTicks <= 0) {
+            arrivalTicks = ARRIVAL_ANIMATION_TICKS;
+            syncToClient();
         }
         setChanged();
     }
@@ -608,6 +666,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         tag.putInt("TurntableOutput", turntableOutput);
         tag.putBoolean("Formed", formed);
         tag.putInt("LiftTicks", liftTicks);
+        tag.putInt("ArrivalTicks", arrivalTicks);
         return tag;
     }
 
@@ -996,6 +1055,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         tag.putInt("ActiveModule", activeModule);
         tag.putBoolean("Formed", formed);
         tag.putInt("LiftTicks", liftTicks);
+        tag.putInt("ArrivalTicks", arrivalTicks);
         tag.putInt("TurntableAngle", turntableAngle);
         tag.putInt("TurntableInput", turntableInput);
         tag.putInt("TurntableOutput", turntableOutput);
@@ -1040,6 +1100,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         activeModule = tag.getInt("ActiveModule");
         formed = tag.getBoolean("Formed");
         liftTicks = Math.max(0, tag.getInt("LiftTicks"));
+        arrivalTicks = Math.max(0, tag.getInt("ArrivalTicks"));
         turntableAngle = Math.floorMod(tag.getInt("TurntableAngle"), 360);
         if (tag.contains("TurntableOutput")) {
             turntableOutput = Math.floorMod(tag.getInt("TurntableOutput"), 4);

@@ -48,13 +48,16 @@ final class LaunchPadLogic implements ControllerLogic {
             }
             return;
         }
-        // Lift-off animation timer: ticks down after a launch and syncs the renderer every other tick.
+        // Lift-off animation timer (ascent, in-flight gap, landing). The client renderer interpolates
+        // the motion from its own clock, so only the start (launch) and the end are synced.
         if (controller.liftTicks > 0) {
             controller.liftTicks--;
-            if (controller.liftTicks == 0 || (controller.liftTicks & 1) == 0) {
+            if (controller.liftTicks == 0) {
                 controller.syncToClient();
+                landingEffects(controller, level);
+            } else {
+                liftTrail(controller, level);
             }
-            liftTrail(controller, level);
         }
         controller.pullEnergy();
         BlockPos pos = controller.getBlockPos();
@@ -181,11 +184,22 @@ final class LaunchPadLogic implements ControllerLogic {
         level.playSound(null, center, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.0F, 1.3F);
     }
 
-    /** Flame and smoke trail that follows the ascending rocket during the lift-off animation. */
+    /**
+     * Flame and smoke trail that follows the rocket during the ascent and the landing descent;
+     * nothing is emitted while the rocket is away in flight.
+     */
     private static void liftTrail(ControllerBlockEntity controller, ServerLevel level) {
-        BlockPos center = controller.launchPadCenter();
         double elapsed = ControllerBlockEntity.LIFT_ANIMATION_TICKS - controller.liftTicks;
-        double rise = ControllerBlockEntity.liftRise(elapsed);
+        double rise;
+        if (elapsed < ControllerBlockEntity.LIFT_ASCENT_TICKS) {
+            rise = ControllerBlockEntity.liftRise(elapsed);
+        } else if (elapsed < ControllerBlockEntity.LIFT_ASCENT_TICKS + ControllerBlockEntity.LIFT_AWAY_TICKS) {
+            return;
+        } else {
+            rise = ControllerBlockEntity.liftLandingRise(
+                    elapsed - ControllerBlockEntity.LIFT_ASCENT_TICKS - ControllerBlockEntity.LIFT_AWAY_TICKS);
+        }
+        BlockPos center = controller.launchPadCenter();
         double x = center.getX() + 0.5;
         double z = center.getZ() + 0.5;
         double nozzleY = center.getY() + 1.0 + rise + 0.4;
@@ -195,6 +209,22 @@ final class LaunchPadLogic implements ControllerLogic {
         level.sendParticles(ParticleTypes.LARGE_SMOKE,
                 x + (level.random.nextDouble() - 0.5) * 1.0, nozzleY - 0.5, z + (level.random.nextDouble() - 0.5) * 1.0,
                 1, 0.08, 0.1, 0.08, 0.01);
+    }
+
+    /** Touchdown cue when the reusable rocket lands back on the pad: heavy thud and a dust ring. */
+    private static void landingEffects(ControllerBlockEntity controller, ServerLevel level) {
+        BlockPos center = controller.launchPadCenter();
+        double x = center.getX() + 0.5;
+        double y = center.getY() + 1.05;
+        double z = center.getZ() + 0.5;
+        level.playSound(null, x, y, z, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.7F, 0.6F);
+        for (int i = 0; i < 24; i++) {
+            double angle = (Math.PI * 2.0) * i / 24.0;
+            double dx = Math.cos(angle) * 1.8;
+            double dz = Math.sin(angle) * 1.8;
+            level.sendParticles(ParticleTypes.CLOUD, x + dx, y, z + dz, 1, dx * 0.35, 0.05, dz * 0.35, 0.02);
+        }
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, x, y + 0.2, z, 10, 1.2, 0.15, 1.2, 0.02);
     }
 
     /** Smoke while the countdown runs, with a stronger flame/smoke plume during the last second. */
