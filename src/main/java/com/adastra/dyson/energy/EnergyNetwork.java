@@ -45,9 +45,52 @@ public final class EnergyNetwork {
     private static final class TickState {
         long tick = Long.MIN_VALUE;
         final Set<Long> processed = new HashSet<>();
+        /** Cached network topology per origin pipe cell, valid for {@link #topologyEpoch}. */
+        final Map<Long, Topology> topologies = new HashMap<>();
+        long topologyEpoch = Long.MIN_VALUE;
     }
 
     private record Endpoint(BlockPos pos, IEnergyStorage storage) {
+    }
+
+    /** A non-pipe neighbour of the network and the face used for its capability lookup. */
+    private record EndpointRef(BlockPos pos, Direction side) {
+    }
+
+    /**
+     * Immutable result of one pipe-network flood fill. The throughput is derived from the pipe
+     * kinds present and the current config values on every tick, so a config change applies
+     * without rebuilding the topology.
+     */
+    private record Topology(List<BlockPos> pipes, List<Long> pipeCells, List<EndpointRef> endpoints,
+                            boolean redstone, boolean resonant, boolean cryo) {
+        int throughput() {
+            int limit = Integer.MAX_VALUE;
+            if (redstone) {
+                limit = Math.min(limit, Config.REDSTONE_PIPE_THROUGHPUT.get());
+            }
+            if (resonant) {
+                limit = Math.min(limit, Config.RESONANT_PIPE_THROUGHPUT.get());
+            }
+            if (cryo) {
+                limit = Math.min(limit, Config.CRYO_PIPE_THROUGHPUT.get());
+            }
+            return limit;
+        }
+    }
+
+    /**
+     * Bumped whenever a pipe or a block next to a pipe is placed/removed (see
+     * {@code EnergyPipeBlock.updateShape} / {@code EnergyConduitBlock.onPlace/onRemove}). All cached
+     * topologies are rebuilt lazily on the next tick after a bump; while the base is static no
+     * flood fill or neighbour scan happens at all.
+     */
+    private static final java.util.concurrent.atomic.AtomicLong TOPOLOGY_EPOCH =
+            new java.util.concurrent.atomic.AtomicLong();
+
+    /** Invalidates every cached pipe topology (called from block placement/removal/neighbour updates). */
+    public static void invalidateTopology() {
+        TOPOLOGY_EPOCH.incrementAndGet();
     }
 
     /**
@@ -97,44 +140,26 @@ public final class EnergyNetwork {
             return;
         }
 
-        Set<BlockPos> pipes = new HashSet<>();
-        Set<Long> endpointPositions = new HashSet<>();
-        List<Endpoint> endpoints = new ArrayList<>();
-        Deque<BlockPos> queue = new ArrayDeque<>();
-        pipes.add(origin);
-        queue.add(origin);
-        int throughput = Integer.MAX_VALUE;
-
-        while (!queue.isEmpty()) {
-            BlockPos pipePos = queue.poll();
-            BlockState pipeState = level.getBlockState(pipePos);
-            if (!(pipeState.getBlock() instanceof EnergyConduitBlock conduit)) {
-                continue;
-            }
-            throughput = Math.min(throughput, throughputOf(conduit));
-            for (Direction dir : Direction.values()) {
-                BlockPos next = pipePos.relative(dir);
-                if (pipes.contains(next)) {
-                    continue;
-                }
-                if (level.getBlockState(next).getBlock() instanceof EnergyConduitBlock) {
-                    pipes.add(next);
-                    queue.add(next);
-                    state.processed.add(next.asLong());
-                } else if (endpointPositions.add(next.asLong())) {
-                    IEnergyStorage storage = level.getCapability(Capabilities.EnergyStorage.BLOCK, next, dir.getOpposite());
-                    if (storage != null) {
-                        endpoints.add(new Endpoint(next, storage));
-                    }
-                }
-            }
+        Topology topology = topologyFor(level, state, origin);
+        for (long cell : topology.pipeCells()) {
+            state.processed.add(cell);
         }
-        if (throughput <= 0) {
+        if (topology.throughput() <= 0) {
             return;
         }
 
+        // Endpoint capabilities and pipe buffers are resolved fresh every tick (a machine can
+        // change its stored energy or expose a new capability), only the network shape is cached.
+        List<Endpoint> endpoints = new ArrayList<>(topology.endpoints().size());
+        for (EndpointRef ref : topology.endpoints()) {
+            IEnergyStorage storage = level.getCapability(Capabilities.EnergyStorage.BLOCK, ref.pos(), ref.side());
+            if (storage != null) {
+                endpoints.add(new Endpoint(ref.pos(), storage));
+            }
+        }
+
         List<EnergyPipeBlockEntity> buffers = new ArrayList<>();
-        for (BlockPos pipePos : pipes) {
+        for (BlockPos pipePos : topology.pipes()) {
             if (level.getBlockEntity(pipePos) instanceof EnergyPipeBlockEntity pipe && pipe.hasEnergyBuffer()) {
                 buffers.add(pipe);
             }
@@ -172,7 +197,7 @@ public final class EnergyNetwork {
             return;
         }
 
-        long budget = throughput;
+        long budget = topology.throughput();
         if (!buffers.isEmpty()) {
             if (!sources.isEmpty()) {
                 budget = fillBuffers(sources, buffers, budget);
@@ -184,6 +209,66 @@ public final class EnergyNetwork {
         if (budget > 0 && !sources.isEmpty() && !sinks.isEmpty()) {
             directTransfer(sources, sinks, Math.min(budget, sinkCapacity));
         }
+    }
+
+    private static Topology topologyFor(ServerLevel level, TickState state, BlockPos origin) {
+        long epoch = TOPOLOGY_EPOCH.get();
+        if (state.topologyEpoch != epoch) {
+            state.topologies.clear();
+            state.topologyEpoch = epoch;
+        }
+        long key = origin.asLong();
+        Topology topology = state.topologies.get(key);
+        if (topology == null) {
+            topology = buildTopology(level, origin);
+            state.topologies.put(key, topology);
+        }
+        return topology;
+    }
+
+    /** Flood fill of the connected filled-pipe network starting at {@code origin}. */
+    private static Topology buildTopology(ServerLevel level, BlockPos origin) {
+        Set<Long> pipeCells = new HashSet<>();
+        Set<Long> endpointSeen = new HashSet<>();
+        List<BlockPos> pipes = new ArrayList<>();
+        List<EndpointRef> endpoints = new ArrayList<>();
+        Deque<BlockPos> queue = new ArrayDeque<>();
+        pipeCells.add(origin.asLong());
+        pipes.add(origin);
+        queue.add(origin);
+        boolean redstone = false;
+        boolean resonant = false;
+        boolean cryo = false;
+        while (!queue.isEmpty()) {
+            BlockPos pipePos = queue.poll();
+            BlockState pipeState = level.getBlockState(pipePos);
+            if (!(pipeState.getBlock() instanceof EnergyConduitBlock conduit)) {
+                continue;
+            }
+            if (conduit == ModRegistry.CRYO_INFUSED_ENERGY_PIPE.get()) {
+                cryo = true;
+            } else if (conduit == ModRegistry.RESONANCE_ENERGY_PIPE.get()) {
+                resonant = true;
+            } else {
+                redstone = true;
+            }
+            for (Direction dir : Direction.values()) {
+                BlockPos next = pipePos.relative(dir);
+                long nextKey = next.asLong();
+                if (pipeCells.contains(nextKey)) {
+                    continue;
+                }
+                if (level.getBlockState(next).getBlock() instanceof EnergyConduitBlock) {
+                    pipeCells.add(nextKey);
+                    pipes.add(next);
+                    queue.add(next);
+                } else if (endpointSeen.add(nextKey)) {
+                    endpoints.add(new EndpointRef(next, dir.getOpposite()));
+                }
+            }
+        }
+        return new Topology(List.copyOf(pipes), List.copyOf(pipeCells), List.copyOf(endpoints),
+                redstone, resonant, cryo);
     }
 
     /** Fills the cryo pipe buffers from the external sources, spreading the intake evenly over the segments. */

@@ -1,6 +1,7 @@
 package com.adastra.dyson.block;
 
 import com.adastra.dyson.blockentity.EnergyPipeBlockEntity;
+import com.adastra.dyson.energy.EnergyNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.StringRepresentable;
@@ -122,6 +123,8 @@ public class EnergyPipeBlock extends Block {
     protected BlockState updateShape(BlockState state, Direction direction,
                                      BlockState neighborState, LevelAccessor level,
                                      BlockPos pos, BlockPos neighborPos) {
+        // A neighbour appeared/disappeared: the cached pipe-network topology is stale now.
+        EnergyNetwork.invalidateTopology();
         return state.setValue(portProperty(direction), portFor(level, pos, direction, neighborState));
     }
 

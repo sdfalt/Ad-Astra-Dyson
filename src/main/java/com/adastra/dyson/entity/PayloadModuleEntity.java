@@ -7,6 +7,7 @@ import com.adastra.dyson.registry.ModRegistry;
 import com.adastra.dyson.multiblock.MultiblockType;
 import com.adastra.dyson.util.PayloadModules;
 import com.adastra.dyson.world.DysonRingData;
+import com.adastra.dyson.world.PayloadOccupancy;
 import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.SolarStation;
 import net.minecraft.core.BlockPos;
@@ -96,6 +97,22 @@ public class PayloadModuleEntity extends Entity {
         this.currentNode = pos;
         this.nextNode = null;
         this.progress = 0.0F;
+        syncOccupancy();
+    }
+
+    /** Publishes the nodes this payload occupies to the per-level occupancy index. */
+    private void syncOccupancy() {
+        if (level() instanceof ServerLevel serverLevel) {
+            PayloadOccupancy.update(serverLevel, this, currentNode, nextNode);
+        }
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (level() instanceof ServerLevel serverLevel) {
+            PayloadOccupancy.remove(serverLevel, this);
+        }
+        super.remove(reason);
     }
 
     /**
@@ -140,6 +157,7 @@ public class PayloadModuleEntity extends Entity {
             BlockPos near = blockPosition();
             if (PayloadRouting.isRailNode(level, near)) {
                 currentNode = near;
+                syncOccupancy();
             } else {
                 return;
             }
@@ -151,6 +169,7 @@ public class PayloadModuleEntity extends Entity {
                 currentNode = nextNode;
                 nextNode = null;
                 onArrive(level);
+                syncOccupancy();
             }
         } else if (dwell > 0) {
             dwell--;
@@ -184,6 +203,7 @@ public class PayloadModuleEntity extends Entity {
             currentNode = recovered;
             nextNode = null;
             progress = 0.0F;
+            syncOccupancy();
         }
         ItemStack payload = moduleStack();
         PayloadRouting.Route route = PayloadRouting.findRoute(level, currentNode, payload);
@@ -318,6 +338,7 @@ public class PayloadModuleEntity extends Entity {
         stepPerTick = (float) (SPEED / distance);
         progress = 0.0F;
         nextNode = next;
+        syncOccupancy();
         dwell = 0;
         turnTotalTicks = 0;
         turnTicks = 0;
@@ -498,6 +519,7 @@ public class PayloadModuleEntity extends Entity {
         nextNode = tag.contains("NextNode") ? BlockPos.of(tag.getLong("NextNode")) : null;
         progress = tag.getFloat("Progress");
         dwell = tag.getInt("Dwell");
+        syncOccupancy();
         if (level() instanceof ServerLevel level && currentNode != null) {
             if (nextNode != null) {
                 fromPos = PayloadRouting.nodeSurface(level, currentNode);

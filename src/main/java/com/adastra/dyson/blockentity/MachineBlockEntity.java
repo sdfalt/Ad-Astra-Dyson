@@ -28,6 +28,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -45,6 +46,11 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.function.Predicate;
 
 /**
@@ -61,14 +67,41 @@ public class MachineBlockEntity extends BlockEntity implements MenuProvider {
     public static final int ENERGY_CAPACITY = 50_000;
     public static final int ENERGY_RECEIVE = 2_000;
 
+    /**
+     * Crushing recipes of the level's recipe manager, cached per {@link RecipeManager} instance.
+     * Previously the whole crafting recipe list was walked on every crusher tick and every menu
+     * slot check; the cache is rebuilt automatically when the recipe manager is replaced
+     * (datapack reload, or client vs. integrated-server recipe manager).
+     */
+    private static final Map<RecipeManager, List<CrushingRecipe>> CRUSHING_CACHE =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    public static List<CrushingRecipe> crushingRecipes(Level level) {
+        RecipeManager manager = level.getRecipeManager();
+        synchronized (CRUSHING_CACHE) {
+            List<CrushingRecipe> cached = CRUSHING_CACHE.get(manager);
+            if (cached == null) {
+                List<CrushingRecipe> list = new ArrayList<>();
+                for (RecipeHolder<CraftingRecipe> holder : manager.getAllRecipesFor(RecipeType.CRAFTING)) {
+                    if (holder.value() instanceof CrushingRecipe crushing) {
+                        list.add(crushing);
+                    }
+                }
+                cached = List.copyOf(list);
+                CRUSHING_CACHE.put(manager, cached);
+            }
+            return cached;
+        }
+    }
+
     /** First crushing recipe (data-driven {@code ad_astra_dyson:crushing}) whose ingredient matches the stack. */
     @Nullable
     public static CrushingRecipe findCrushingRecipe(@Nullable Level level, ItemStack stack) {
         if (level == null || stack.isEmpty()) {
             return null;
         }
-        for (RecipeHolder<CraftingRecipe> holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
-            if (holder.value() instanceof CrushingRecipe crushing && crushing.ingredient().test(stack)) {
+        for (CrushingRecipe crushing : crushingRecipes(level)) {
+            if (crushing.ingredient().test(stack)) {
                 return crushing;
             }
         }

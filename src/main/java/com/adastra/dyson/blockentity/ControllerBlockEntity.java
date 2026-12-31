@@ -296,12 +296,14 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                 index.putTurntableCells(dimension, cells, this);
             }
             indexedTurntableCells = cells;
+            PayloadRouting.invalidateRoutes();
         }
 
         List<BlockPos> ports = active ? portPositions() : List.of();
         if (!ports.equals(indexedPorts)) {
             index.setPorts(dimension, this, ports);
             indexedPorts = ports.isEmpty() ? List.of() : List.copyOf(ports);
+            PayloadRouting.invalidateRoutes();
         }
 
         if (active && type.kind == MultiblockType.Kind.STATION_RECEIVER) {
@@ -327,6 +329,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
             indexedPorts = List.of();
         }
         index.removeStationReceiver(dimension, worldPosition);
+        PayloadRouting.invalidateRoutes();
     }
 
     /** Drops the per-server controller indexes when the server stops. */
@@ -552,6 +555,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         updateIndex();
         updateChunkForce(level);
         if (changed) {
+            PayloadRouting.invalidateRoutes();
             setChanged();
             syncToClient();
             if (!status.isEmpty() || formed) {
@@ -709,6 +713,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
             return;
         }
         turntableInput = next;
+        PayloadRouting.invalidateRoutes();
         setChanged();
         syncToClient();
     }
@@ -742,6 +747,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         }
         turntableOutput = next;
         turntableAngle = turntableOutput * 90;
+        PayloadRouting.invalidateRoutes();
         setChanged();
         syncToClient();
         player.displayClientMessage(Component.translatable("message.ad_astra_dyson.turntable.output_set",

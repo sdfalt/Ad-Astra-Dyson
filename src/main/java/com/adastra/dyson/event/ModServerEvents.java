@@ -6,6 +6,8 @@ import com.adastra.dyson.compat.MekanismSunCompat;
 import com.adastra.dyson.energy.EnergyNetwork;
 import com.adastra.dyson.world.ControllerIndex;
 import com.adastra.dyson.world.DysonRingSync;
+import com.adastra.dyson.world.PayloadOccupancy;
+import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.SolarStation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,6 +58,8 @@ public final class ModServerEvents {
         if (event.getLevel() instanceof ServerLevel level) {
             ControllerIndex.of(level).onLevelUnload(level.dimension());
             EnergyNetwork.onLevelUnload(level);
+            PayloadOccupancy.onLevelUnload(level);
+            PayloadRouting.onLevelUnload(level);
         }
     }
 
@@ -63,6 +67,8 @@ public final class ModServerEvents {
     public static void onServerStopped(ServerStoppedEvent event) {
         ControllerBlockEntity.clearIndexes(event.getServer());
         EnergyNetwork.discard(event.getServer());
+        PayloadOccupancy.discard(event.getServer());
+        PayloadRouting.discardCache(event.getServer());
         MekanismSunCompat.clearCache();
         SolarStation.clear();
         DysonRingSync.reset();

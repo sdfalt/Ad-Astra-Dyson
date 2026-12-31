@@ -3,6 +3,7 @@ package com.adastra.dyson.block;
 import com.adastra.dyson.blockentity.HatchBlockEntity;
 import com.adastra.dyson.multiblock.HatchKind;
 import com.mojang.serialization.MapCodec;
+import com.adastra.dyson.world.PayloadRouting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,6 +46,25 @@ public class HatchBlock extends BaseEntityBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new HatchBlockEntity(pos, state);
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        PayloadRouting.invalidateRoutes();
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        PayloadRouting.invalidateRoutes();
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block block,
+                                   BlockPos fromPos, boolean isMoving) {
+        super.neighborChanged(state, level, pos, block, fromPos, isMoving);
+        PayloadRouting.invalidateRoutes();
     }
 
     @Override

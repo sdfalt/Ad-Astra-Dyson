@@ -2,6 +2,7 @@ package com.adastra.dyson.block;
 
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import com.adastra.dyson.multiblock.MultiblockType;
+import com.adastra.dyson.world.PayloadRouting;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,7 +27,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
-/** One of the nine dedicated multiblock controllers. */
+/** One of the eleven dedicated multiblock controllers. */
 public class ControllerBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     private final MultiblockType type;
@@ -68,6 +69,14 @@ public class ControllerBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        PayloadRouting.invalidateRoutes();
+    }
+
+
+
+    @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         if (level.isClientSide) {
             return null;
@@ -107,6 +116,7 @@ public class ControllerBlock extends BaseEntityBlock {
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        PayloadRouting.invalidateRoutes();
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
             controller.onControllerRemoved();
         }

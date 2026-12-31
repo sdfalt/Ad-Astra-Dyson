@@ -9,12 +9,13 @@ import com.adastra.dyson.registry.ModEntities;
 import com.adastra.dyson.util.PayloadModules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,6 +28,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Routing for physical payload modules on the heavy-load track.
@@ -377,29 +380,59 @@ public final class PayloadRouting {
     }
 
     /**
+     * Route cache: the BFS from a given node for a given module type is reused for
+     * {@link #ROUTE_TTL_TICKS} ticks (or until the rail/turntable/port topology changes, which
+     * bumps {@link #ROUTE_EPOCH}). A cached route that ends at a consumer is only reused while that
+     * consumer still accepts the payload; otherwise it is recomputed immediately.
+     */
+    private static final long ROUTE_TTL_TICKS = 20;
+    private static final int MAX_CACHED_ROUTES = 4096;
+    private static final AtomicLong ROUTE_EPOCH = new AtomicLong();
+    private static final Map<MinecraftServer, Map<ResourceKey<Level>, Map<RouteKey, CachedRoute>>> ROUTE_CACHE =
+            new WeakHashMap<>();
+
+    private record RouteKey(long cell, int moduleType) {
+    }
+
+    private record CachedRoute(Route route, long expiresAt, long epoch) {
+    }
+
+    /** Invalidates every cached route (rail / controller / port topology changed). */
+    public static void invalidateRoutes() {
+        ROUTE_EPOCH.incrementAndGet();
+    }
+
+    /** Drops all cached routes of a stopping server. */
+    public static void discardCache(MinecraftServer server) {
+        ROUTE_CACHE.remove(server);
+    }
+
+    /** Drops the cached routes of an unloading dimension. */
+    public static void onLevelUnload(ServerLevel level) {
+        Map<ResourceKey<Level>, Map<RouteKey, CachedRoute>> dimensions = ROUTE_CACHE.get(level.getServer());
+        if (dimensions != null) {
+            dimensions.remove(level.dimension());
+        }
+    }
+
+    private static Map<RouteKey, CachedRoute> routeCache(ServerLevel level) {
+        return ROUTE_CACHE.computeIfAbsent(level.getServer(), key -> new HashMap<>())
+                .computeIfAbsent(level.dimension(), key -> new HashMap<>());
+    }
+
+    private static boolean consumerStillAccepts(Route route, ItemStack payload) {
+        ControllerBlockEntity consumer = route.consumer();
+        return consumer == null
+                || (!consumer.isRemoved() && consumer.isFormed() && consumer.canAcceptPayload(payload));
+    }
+
+    /**
      * True when a payload entity currently occupies or is moving into the given node. Entities that
      * are removed or that are nowhere near the node (broken position from an older save, e.g. NaN
      * or a payload frozen far away) are ignored so they can never block a node forever.
      */
     public static boolean isNodeOccupied(ServerLevel level, BlockPos node) {
-        double cx = node.getX() + 0.5;
-        double cy = node.getY() + 0.5;
-        double cz = node.getZ() + 0.5;
-        for (PayloadModuleEntity entity : level.getEntitiesOfClass(PayloadModuleEntity.class,
-                new AABB(node).inflate(8.0))) {
-            if (entity.isRemoved() || !entity.occupies(node)) {
-                continue;
-            }
-            double dx = entity.getX() - cx;
-            double dy = entity.getY() - cy;
-            double dz = entity.getZ() - cz;
-            // A payload resting on a node or sliding to the disc centre is never more than ~4.5 blocks away.
-            if (Double.isNaN(dx + dy + dz) || dx * dx + dy * dy + dz * dz > 36.0) {
-                continue;
-            }
-            return true;
-        }
-        return false;
+        return PayloadOccupancy.isOccupied(level, node);
     }
 
     /** Spawns a physical payload module resting on a rail node. Returns null if invalid or occupied. */
@@ -515,6 +548,32 @@ public final class PayloadRouting {
      * ordered list of rail/turntable nodes to walk (first node = next step).
      */
     public static Route findRoute(ServerLevel level, BlockPos origin, ItemStack payload) {
+        int moduleType = PayloadModules.typeOf(payload);
+        if (moduleType < 0) {
+            return computeRoute(level, origin, payload);
+        }
+        long now = level.getGameTime();
+        long epoch = ROUTE_EPOCH.get();
+        Map<RouteKey, CachedRoute> cache = routeCache(level);
+        RouteKey key = new RouteKey(origin.asLong(), moduleType);
+        CachedRoute cached = cache.get(key);
+        if (cached != null) {
+            if (cached.epoch() == epoch && cached.expiresAt() >= now
+                    && consumerStillAccepts(cached.route(), payload)) {
+                return cached.route();
+            }
+            cache.remove(key);
+        }
+        Route route = computeRoute(level, origin, payload);
+        if (cache.size() > MAX_CACHED_ROUTES) {
+            cache.clear();
+        }
+        cache.put(key, new CachedRoute(route, now + ROUTE_TTL_TICKS, epoch));
+        return route;
+    }
+
+    /** BFS over the rail/turntable graph, looking for an adjacent accepting consumer. */
+    private static Route computeRoute(ServerLevel level, BlockPos origin, ItemStack payload) {
         if (!isRailNode(level, origin)) {
             return new Route(null, List.of());
         }

@@ -288,6 +288,40 @@ M0 骨架记录保留在 [docs/M0_REPORT.md](docs/M0_REPORT.md)。
   `dist/` 与测试服 `mods/` 已同步）；带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.634s)!`、无 ERROR/异常。
   服务端启动已加载新的逻辑类与网络注册；实机玩法回归（机器/控制器工艺、转台路由、跨维度强加载、JEI/EMI 页面）仍待玩家确认。
 
+## P2 修复记录（2026-12-31）
+
+第三轮性能打磨，处理接手复查中的 5 项 P2 热点（行为与存档格式不变）：
+
+- **太阳站融化扫描（`SolarStation.meltForeignBlocks`）**：原先每 10 tick 对每名玩家把 33×33 每一列都从
+  `minY-1` 一路扫到 `minBuildHeight`（约 118 格）判断“下方是否有日冕合金”，单玩家单次约 13 万次方块查询。
+  现在改为**按列惰性探测**：只有该列在扫描窗口内真的出现非空气、非合金方块时才向下探测；纯空气列和最低方块
+  就是合金的列完全不向下扫，扫描位置改用可复用的 `MutableBlockPos`。玩家站在 15×15 站台上时单次查询量从约
+  15 万降到约 6 千（约 25 倍），融化规则与顺序保持不变。
+- **能量管网拓扑缓存（`EnergyNetwork`）**：原先每 tick 每张管网都要重新 BFS 建图并做邻居能力查询。现在把管网形状
+  （管道列表、端点位置+面、管道种类）按（服务器, 维度, 起点）缓存，只有管道/相邻方块增删
+  （`EnergyPipeBlock.updateShape`、`EnergyConduitBlock.onPlace/onRemove`）才通过 epoch 失效重建；端点能力与
+  凛冰缓冲每 tick 仍重新解析，吞吐量按当前配置每 tick 由管道种类推导（改配置无需重建拓扑）。
+  静态基地每 tick 不再做 BFS 与邻居扫描。
+- **粉碎机配方索引（`MachineBlockEntity`）**：`findCrushingRecipe` 原先每次遍历全部 `RecipeType.CRAFTING` 配方
+  （粉碎机每 tick、界面每次点击都调）。现在按 `RecipeManager` 实例缓存 `List<CrushingRecipe>`（`WeakHashMap`，
+  数据包重载、客户端与服务端各自的 RecipeManager 自动区分），粉碎机每 tick 只在粉碎配方小列表里匹配原料。
+- **投影渲染（`ProjectionRenderer`）**：原先每帧对整套蓝图做 `getBlockState` 扫描、每帧新建 `GhostBuffer`、
+  每帧发一次动作栏消息，Jade 每次射线检测再全量扫一遍并 `shape.clip`。现在每客户端 tick 扫描一次生成 `Scan`
+  快照（当前层、待渲染幽灵方块、已完成数、剩余层数），渲染器与 `targetedGhost()` 共用；动作栏只在内容变化时
+  重建，并每 2 秒续发一次避免淡出；`GhostBuffer` 在底层 buffer source 不变时复用。显示内容与逐帧刷新时一致。
+- **载荷路由（`PayloadRouting` / `PayloadModuleEntity`）**：原先每个载荷每 4 tick 重跑一次 BFS，
+  `isNodeOccupied` 每次做 17×17×17 的 `getEntitiesOfClass` AABB 查询。现在：
+  - 路由按（服务器, 维度, 起点节点, 模块类型）缓存 20 tick；终点为消费者的路由复用时先确认该消费者仍能接收，
+    否则立即重算；轨道/控制器/接口仓的放置、拆除、邻接变化（`HeavyRailBlock` / `HatchBlock` / `ControllerBlock`）
+    与转台成型、换向会通过 epoch 立即失效缓存。
+  - 新增 `world/PayloadOccupancy`：载荷实体在 `currentNode`/`nextNode` 每次变化（生成、发车、到达、恢复、读档）
+    及 `remove()` 时登记/注销所占节点，`isNodeOccupied` 变为哈希查询并惰性清理已移除实体的残留项；
+    索引按服务器持有，停服与维度卸载时清理。
+- **验证**：`./gradlew selfTest --offline` 65/65 通过；`./gradlew build --offline` 通过（jar 1,018,810 字节，
+  新 sha256 `933c17d6d2c2e14cf07d9f242746cdc9a778d465dc5c16e01c6e5dcfdeded656`，`dist/` 与测试服 `mods/` 已同步）；
+  带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.012s)!`、无 ERROR/异常。性能改动均为行为等价优化，
+  实机需回归：能量管道（含凛冰缓冲）、粉碎机、投影仪 + Jade、载荷传送/转台、太阳站融化。
+
 ## 构建
 
 ```bash

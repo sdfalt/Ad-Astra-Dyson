@@ -224,31 +224,43 @@ public final class SolarStation {
      * column, every block above it in that column is safe no matter how far above or how much air
      * is in between. Returns the number of melted blocks.
      * {@code feedback} (may be null) receives the action-bar warning, throttled per player.
+     *
+     * <p>Performance: the scan runs for every player in the station dimension every 10 ticks, so
+     * the downward "is there alloy below the window" probe is resolved lazily per column — only
+     * when a non-air, non-alloy block is actually found. Columns that are pure air (most of the
+     * 33x33 area around the small station platform) and columns whose lowest block in the window
+     * is already alloy never walk down to the bottom of the world.</p>
      */
     public static int meltForeignBlocks(ServerLevel level, BlockPos origin, ServerPlayer feedback) {
         int minY = Math.max(level.getMinBuildHeight(), origin.getY() - SCAN_DOWN);
         int maxY = Math.min(level.getMaxBuildHeight() - 1, origin.getY() + SCAN_UP);
         int melted = 0;
         String sample = null;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         outer:
         for (int dx = -SCAN_RADIUS; dx <= SCAN_RADIUS; dx++) {
             for (int dz = -SCAN_RADIUS; dz <= SCAN_RADIUS; dz++) {
                 int x = origin.getX() + dx;
                 int z = origin.getZ() + dz;
-                boolean anchored = hasSolarAlloyBelow(level, x, minY - 1, z);
+                // null = not resolved yet; TRUE/FALSE = alloy-below answer for this column.
+                Boolean anchoredBelow = null;
                 for (int y = minY; y <= maxY; y++) {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    BlockState state = level.getBlockState(pos);
+                    cursor.set(x, y, z);
+                    BlockState state = level.getBlockState(cursor);
                     if (state.isAir()) {
                         continue;
                     }
                     if (isSolarAlloy(state)) {
-                        anchored = true;
+                        anchoredBelow = Boolean.TRUE;
                         continue;
                     }
-                    if (anchored) {
+                    if (anchoredBelow == null) {
+                        anchoredBelow = hasSolarAlloyBelow(level, x, minY - 1, z);
+                    }
+                    if (anchoredBelow) {
                         continue;
                     }
+                    BlockPos pos = cursor.immutable();
                     if (sample == null) {
                         sample = state.getBlock().getName().getString();
                     }
