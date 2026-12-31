@@ -264,3 +264,22 @@
   `Done (2.875s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,050,109 字节，sha256
   `398ac270bd438ed22810e947d788fa98cf81c5b27d213a570cde51d7c258ef6f`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   碰撞手感（能否被火箭挡住、能否站在旁边）与高空尾迹的实机观感待用户确认。
+
+### 修正：火箭碰撞体积未生效（2027-01-01 07:49，实机反馈）
+
+- 用户反馈：加了碰撞体积后仍然没有碰撞。
+- 根因：`BlockCollisions` 只遍历与实体 AABB 相交（外加 1 格）的方块，碰撞形状挂在控制器方块上、却伸到前方 2 格的台面中心，
+  玩家从台面/侧面走近火箭时 AABB 根本不会覆盖控制器方块所在格，因此 `ControllerBlock.getCollisionShape` 永远不会被查询到。
+- 修正：改为独立的不可见碰撞实体（与载荷实体的旋转碰撞箱同一套机制，已验证可挡住玩家）：
+  - 新增 `entity/RocketCollisionEntity`（`EntityType` 注册为 `ad_astra_dyson:rocket_collision`，`ModEntities`）：
+    包围箱 2.25×2.25×10.75 格，位置在发射台中心（`launchPadCenter`，喷口落在 y+1），`canBeCollidedWith=true`、`isPickable=false`、
+    `isPushable=false`、不可推动、无重力；`tick` 每 tick 校验控制器：BE 存在但未成型/无停放火箭时立即 `discard()`，
+    BE 暂时缺失（区块加载中）容忍 20 tick；存档保存 `Controller` 坐标。
+  - `LaunchPadLogic` 每 5 tick 在 `hasParkedRocket()` 为真时调用 `ensureCollisionEntity` 在台面中心生成/去重碰撞实体；
+    动画开始（`liftTicks>0`）后实体自行移除，落地停稳后重新生成。
+  - 客户端注册空渲染器 `client/RocketCollisionRenderer`（火箭本体仍由控制器方块实体渲染器绘制）；移除无效的
+    `ControllerBlock.getCollisionShape` 覆写。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 122/122）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.165s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,053,575 字节，sha256
+  `6789ae941b72b354b1de37b4347b503706a2a50617a6fcd069dbe7875854a785`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  碰撞手感与是否仍能穿过火箭待用户实机确认。
