@@ -1,0 +1,35 @@
+{
+  "parent": "ad_astra_dyson:main/root",
+  "display": {
+    "icon": {
+      "id": "ad_astra_dyson:frame_cutting_machine"
+    },
+    "title": {
+      "translate": "advancement.ad_astra_dyson.frame_cutter.title"
+    },
+    "description": {
+      "translate": "advancement.ad_astra_dyson.frame_cutter.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ad_astra_dyson:frame_cutting_machine"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ]
+}

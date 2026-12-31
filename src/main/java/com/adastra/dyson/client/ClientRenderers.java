@@ -16,7 +16,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 
-/** Registers the client-side renderers for payload modules, the turntable disc and the 3D launch vehicle item. */
+/** Registers the client-side renderers for payload modules, controllers (turntable disc / launch pad rocket) and the 3D launch vehicle item. */
 @EventBusSubscriber(modid = AdAstraDyson.MOD_ID, value = Dist.CLIENT)
 public final class ClientRenderers {
     private ClientRenderers() {
@@ -25,7 +25,7 @@ public final class ClientRenderers {
     @SubscribeEvent
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.PAYLOAD_MODULE.get(), PayloadModuleRenderer::new);
-        event.registerBlockEntityRenderer(ModBlockEntities.CONTROLLER.get(), TurntableRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.CONTROLLER.get(), ControllerRenderer::new);
     }
 
     @SubscribeEvent

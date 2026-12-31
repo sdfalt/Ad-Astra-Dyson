@@ -48,6 +48,7 @@ final class DeconstructorLogic implements ControllerLogic {
                 }
                 controller.activeModule = -1;
                 pushPendingOutputs(controller);
+                ControllerEffects.deconstructorComplete(controller, level);
             }
             controller.setChanged();
             return;

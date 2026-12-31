@@ -61,6 +61,7 @@ final class AssemblerLogic implements ControllerLogic {
                 controller.maxProgress = 1;
                 controller.pendingOutput = outputFor(recipe);
                 controller.pendingOutput = pushOutput(controller, level, controller.pendingOutput);
+                ControllerEffects.assemblerComplete(controller, level);
             }
             controller.setChanged();
             return;

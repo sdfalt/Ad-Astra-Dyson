@@ -79,6 +79,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     public static final int ENERGY_CAPACITY = 200_000;
     /** Internal buffer of the advanced laser receiver, big enough to pass 200,000,000 FE/t each tick. */
     public static final int ADVANCED_ENERGY_CAPACITY = 200_000_000;
+    /** Length of the launch pad lift-off animation in ticks (client-side rocket ascent). */
+    public static final int LIFT_ANIMATION_TICKS = 30;
     private static final int LAUNCH_ENERGY = 2_000;
 
     private final MultiblockType type;
@@ -134,6 +136,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
 
     int progress;
     int maxProgress = 1;
+    /** Remaining ticks of the launch pad lift-off animation (0 when idle). */
+    int liftTicks;
     int activeModule = -1;
     ItemStack pendingOutput = ItemStack.EMPTY;
     final List<ItemStack> pendingOutputs = new ArrayList<>();
@@ -243,6 +247,17 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     public BlockPos turntableCenter() {
         Direction facing = getBlockState().getValue(ControllerBlock.FACING);
         return worldPosition.offset(facing.getStepX() * 3, 0, facing.getStepZ() * 3);
+    }
+
+    /** Centre of the 5x5 launch pad footprint (same y as the controller), two blocks in front of it. */
+    public BlockPos launchPadCenter() {
+        Direction facing = getBlockState().getValue(ControllerBlock.FACING);
+        return worldPosition.offset(facing.getStepX() * 2, 0, facing.getStepZ() * 2);
+    }
+
+    /** Remaining ticks of the launch pad lift-off animation; 0 when no rocket is lifting off. */
+    public int liftTicks() {
+        return liftTicks;
     }
 
     /** Formed turntable whose 7x7x1 footprint contains the given cell, or null. */
@@ -512,6 +527,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                 if (fuelCost > 0 && fuelTank != null) {
                     fuelTank.drain(fuelCost, IFluidHandler.FluidAction.EXECUTE);
                 }
+                ControllerEffects.launchMatrixDeploy(this, serverLevel);
                 setChanged();
                 return stack.copyWithCount(stack.getCount() - 1);
             }
@@ -569,8 +585,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         }
     }
 
-    /** Pushes the turntable angle and formed flag to clients for the rotating disc renderer. */
-    private void syncToClient() {
+    /** Pushes the turntable angle, formed flag and lift-off timer to clients for the renderers. */
+    void syncToClient() {
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
@@ -583,6 +599,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         tag.putInt("TurntableInput", turntableInput);
         tag.putInt("TurntableOutput", turntableOutput);
         tag.putBoolean("Formed", formed);
+        tag.putInt("LiftTicks", liftTicks);
         return tag;
     }
 
@@ -750,6 +767,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         PayloadRouting.invalidateRoutes();
         setChanged();
         syncToClient();
+        ControllerEffects.turntableTurn(this, serverLevel);
         player.displayClientMessage(Component.translatable("message.ad_astra_dyson.turntable.output_set",
                 Component.translatable("gui.ad_astra_dyson.turntable.side." + turntableOutput)), true);
         // Warn right away when the newly selected output side cannot carry payloads away: either a
@@ -969,6 +987,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         tag.putInt("MaxProgress", maxProgress);
         tag.putInt("ActiveModule", activeModule);
         tag.putBoolean("Formed", formed);
+        tag.putInt("LiftTicks", liftTicks);
         tag.putInt("TurntableAngle", turntableAngle);
         tag.putInt("TurntableInput", turntableInput);
         tag.putInt("TurntableOutput", turntableOutput);
@@ -1012,6 +1031,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         maxProgress = Math.max(1, tag.getInt("MaxProgress"));
         activeModule = tag.getInt("ActiveModule");
         formed = tag.getBoolean("Formed");
+        liftTicks = Math.max(0, tag.getInt("LiftTicks"));
         turntableAngle = Math.floorMod(tag.getInt("TurntableAngle"), 360);
         if (tag.contains("TurntableOutput")) {
             turntableOutput = Math.floorMod(tag.getInt("TurntableOutput"), 4);

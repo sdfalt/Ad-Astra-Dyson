@@ -42,7 +42,18 @@ final class LaunchPadLogic implements ControllerLogic {
                 controller.maxProgress = 1;
                 controller.setChanged();
             }
+            if (controller.liftTicks > 0) {
+                controller.liftTicks = 0;
+                controller.syncToClient();
+            }
             return;
+        }
+        // Lift-off animation timer: ticks down after a launch and syncs the renderer every other tick.
+        if (controller.liftTicks > 0) {
+            controller.liftTicks--;
+            if (controller.liftTicks == 0 || (controller.liftTicks & 1) == 0) {
+                controller.syncToClient();
+            }
         }
         controller.pullEnergy();
         BlockPos pos = controller.getBlockPos();
@@ -129,6 +140,7 @@ final class LaunchPadLogic implements ControllerLogic {
                 return;
             }
             controller.progress++;
+            countdownEffects(controller, level, controller.progress, controller.maxProgress);
             if (controller.progress < controller.maxProgress) {
                 controller.setChanged();
                 return;
@@ -141,6 +153,8 @@ final class LaunchPadLogic implements ControllerLogic {
                 if (SpaceStationHelper.launch(level, stack) == SpaceStationHelper.LaunchResult.OK) {
                     controller.energy.extractInternal(LAUNCH_COST, false);
                     controller.rocket.setStackInSlot(0, stack);
+                    controller.liftTicks = ControllerBlockEntity.LIFT_ANIMATION_TICKS;
+                    controller.syncToClient();
                     playLaunchEffects(controller, level);
                     Component message = SpaceStationHelper.launchedMessage(cargoCode);
                     for (ServerPlayer player : level.players()) {
@@ -161,6 +175,29 @@ final class LaunchPadLogic implements ControllerLogic {
         controller.progress = 1;
         controller.maxProgress = COUNTDOWN_TICKS;
         controller.setChanged();
+        // Countdown start cue: a short power-up hum at the pad centre.
+        BlockPos center = controller.launchPadCenter();
+        level.playSound(null, center, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.0F, 1.3F);
+    }
+
+    /** Smoke while the countdown runs, with a stronger flame/smoke plume during the last second. */
+    private static void countdownEffects(ControllerBlockEntity controller, ServerLevel level, int progress, int maxProgress) {
+        boolean ignition = progress > maxProgress - 20;
+        if (!ignition && progress % 4 != 0) {
+            return;
+        }
+        BlockPos center = controller.launchPadCenter();
+        double x = center.getX() + 0.5;
+        double y = center.getY() + 1.0;
+        double z = center.getZ() + 0.5;
+        level.sendParticles(ParticleTypes.CLOUD,
+                x + (level.random.nextDouble() - 0.5) * 1.6, y, z + (level.random.nextDouble() - 0.5) * 1.6,
+                ignition ? 3 : 1, 0.05, 0.05, 0.05, 0.01);
+        if (ignition) {
+            level.sendParticles(ParticleTypes.FLAME,
+                    x + (level.random.nextDouble() - 0.5) * 1.2, y + 0.1, z + (level.random.nextDouble() - 0.5) * 1.2,
+                    1, 0.05, 0.05, 0.05, 0.01);
+        }
     }
 
     /** A newly loaded payload module restarts the pad countdown so all arriving modules make the flight. */
@@ -192,7 +229,7 @@ final class LaunchPadLogic implements ControllerLogic {
 
     /** Smoke, flame and firework particles plus a rocket launch sound when the pad lifts off. */
     private static void playLaunchEffects(ControllerBlockEntity controller, ServerLevel level) {
-        BlockPos pos = controller.getBlockPos();
+        BlockPos pos = controller.launchPadCenter();
         double x = pos.getX() + 0.5;
         double y = pos.getY() + 1.0;
         double z = pos.getZ() + 0.5;

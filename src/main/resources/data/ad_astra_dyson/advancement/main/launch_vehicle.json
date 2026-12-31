@@ -1,0 +1,35 @@
+{
+  "parent": "ad_astra_dyson:main/first_multiblock",
+  "display": {
+    "icon": {
+      "id": "ad_astra_dyson:launch_vehicle"
+    },
+    "title": {
+      "translate": "advancement.ad_astra_dyson.launch_vehicle.title"
+    },
+    "description": {
+      "translate": "advancement.ad_astra_dyson.launch_vehicle.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ad_astra_dyson:launch_vehicle"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ]
+}

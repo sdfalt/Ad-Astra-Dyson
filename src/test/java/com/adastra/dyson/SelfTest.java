@@ -43,6 +43,7 @@ public final class SelfTest {
         processText();
         processLayoutGeometry();
         langParityAndReferences();
+        advancementTree();
         System.out.println();
         System.out.println("SelfTest: " + passed + " passed, " + failures.size() + " failed");
         for (String failure : failures) {
@@ -197,7 +198,7 @@ public final class SelfTest {
 
     // ---- language files ----------------------------------------------------------------------
 
-    private static final Pattern KEY_LITERAL = Pattern.compile("\"((?:gui|jei)\\.ad_astra_dyson\\.[a-z0-9_.]+)\"");
+    private static final Pattern KEY_LITERAL = Pattern.compile("\"((?:gui|jei|jade)\\.ad_astra_dyson\\.[a-z0-9_.]+)\"");
 
     private static void langParityAndReferences() throws IOException {
         Path zhPath = Path.of("src/main/resources/assets/ad_astra_dyson/lang/zh_cn.json");
@@ -249,5 +250,47 @@ public final class SelfTest {
         }
         check("all referenced keys present in zh_cn: " + missingZh, missingZh.isEmpty());
         check("all referenced keys present in en_us: " + missingEn, missingEn.isEmpty());
+    }
+
+    // ---- advancement tree --------------------------------------------------------------------
+
+    private static void advancementTree() throws IOException {
+        Path root = Path.of("src/main/resources/data/ad_astra_dyson/advancement");
+        if (!Files.isDirectory(root)) {
+            check("advancement directory present", false);
+            return;
+        }
+        JsonObject zh = JsonParser.parseString(Files.readString(
+                Path.of("src/main/resources/assets/ad_astra_dyson/lang/zh_cn.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        JsonObject en = JsonParser.parseString(Files.readString(
+                Path.of("src/main/resources/assets/ad_astra_dyson/lang/en_us.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        Set<String> ids = new TreeSet<>();
+        List<Path> files = new ArrayList<>();
+        try (Stream<Path> walk = Files.walk(root)) {
+            walk.filter(p -> p.toString().endsWith(".json")).forEach(files::add);
+        }
+        check("advancement count", files.size() >= 8);
+        for (Path file : files) {
+            String relative = root.relativize(file).toString().replace('\\', '/');
+            ids.add("ad_astra_dyson:" + relative.substring(0, relative.length() - ".json".length()));
+        }
+        for (Path file : files) {
+            String relative = root.relativize(file).toString().replace('\\', '/');
+            String id = "ad_astra_dyson:" + relative.substring(0, relative.length() - ".json".length());
+            JsonObject adv = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            check("advancement has criteria " + id, adv.has("criteria") && adv.getAsJsonObject("criteria").size() > 0);
+            if (adv.has("parent")) {
+                check("advancement parent exists " + id, ids.contains(adv.get("parent").getAsString()));
+            } else {
+                check("only root has no parent " + id, id.endsWith("/root"));
+            }
+            JsonObject display = adv.getAsJsonObject("display");
+            check("advancement has icon " + id, display.has("icon") && display.getAsJsonObject("icon").has("id"));
+            for (String field : new String[]{"title", "description"}) {
+                String key = display.getAsJsonObject(field).get("translate").getAsString();
+                check("advancement " + field + " key in zh_cn " + key, zh.has(key));
+                check("advancement " + field + " key in en_us " + key, en.has(key));
+            }
+        }
     }
 }

@@ -1,6 +1,24 @@
 package com.adastra.dyson.compat;
 
+import com.adastra.dyson.AdAstraDyson;
+import com.adastra.dyson.block.EnergyConduitBlock;
+import com.adastra.dyson.blockentity.ControllerBlockEntity;
+import com.adastra.dyson.blockentity.EnergyPipeBlockEntity;
+import com.adastra.dyson.client.JadeControllerCompat;
 import com.adastra.dyson.client.JadeProjectionCompat;
+import com.adastra.dyson.energy.EnergyNetwork;
+import com.adastra.dyson.multiblock.MultiblockValidator;
+import com.adastra.dyson.util.ModEnergyStorage;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import snownee.jade.api.BlockAccessor;
+import snownee.jade.api.IServerDataProvider;
 import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaCommonRegistration;
 import snownee.jade.api.IWailaPlugin;
@@ -8,17 +26,75 @@ import snownee.jade.api.WailaPlugin;
 
 /**
  * Jade plugin entry point. Discovered by Jade through the {@link WailaPlugin} annotation scan;
- * never loaded when Jade is not installed. Client-only work is delegated to
- * {@link JadeProjectionCompat} so this class stays safe to instantiate on a dedicated server.
+ * never loaded when Jade is not installed. Client-only work is delegated to the {@code client}
+ * helpers so this class stays safe to instantiate on a dedicated server.
+ *
+ * <p>Server data providers push the energy pipe buffer / throughput and the controller formed
+ * state / validation reason / FE buffer to the client tooltip.</p>
  */
 @WailaPlugin
 public final class ProjectionJadePlugin implements IWailaPlugin {
     @Override
     public void register(IWailaCommonRegistration registration) {
+        registration.registerBlockDataProvider(new EnergyPipeDataProvider(), EnergyPipeBlockEntity.class);
+        registration.registerBlockDataProvider(new ControllerDataProvider(), ControllerBlockEntity.class);
     }
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
         JadeProjectionCompat.register(registration);
+        JadeControllerCompat.register(registration);
+    }
+
+    /** Cryo pipe buffer and pipe-network throughput. */
+    private static final class EnergyPipeDataProvider implements IServerDataProvider<BlockAccessor> {
+        private static final ResourceLocation UID = AdAstraDyson.id("energy_pipe");
+
+        @Override
+        public void appendServerData(CompoundTag data, BlockAccessor accessor) {
+            if (!(accessor.getBlockEntity() instanceof EnergyPipeBlockEntity pipe)) {
+                return;
+            }
+            if (pipe.hasEnergyBuffer()) {
+                data.putInt("Buffer", pipe.energy().getEnergyStored());
+                data.putInt("BufferCap", pipe.energy().getMaxEnergyStored());
+            }
+            if (accessor.getBlock() instanceof EnergyConduitBlock conduit) {
+                data.putInt("Throughput", EnergyNetwork.throughputOf(conduit));
+            }
+        }
+
+        @Override
+        public ResourceLocation getUid() {
+            return UID;
+        }
+    }
+
+    /** Controller formed state, localized validation reason and internal FE buffer. */
+    private static final class ControllerDataProvider implements IServerDataProvider<BlockAccessor> {
+        private static final ResourceLocation UID = AdAstraDyson.id("controller");
+
+        @Override
+        public void appendServerData(CompoundTag data, BlockAccessor accessor) {
+            if (!(accessor.getBlockEntity() instanceof ControllerBlockEntity controller)) {
+                return;
+            }
+            data.putBoolean("Formed", controller.isFormed());
+            ModEnergyStorage energy = controller.energy();
+            data.putInt("Energy", energy.getEnergyStored());
+            data.putInt("MaxEnergy", energy.getMaxEnergyStored());
+            MultiblockValidator.Reason reason = controller.status();
+            if (!controller.isFormed() && !reason.isEmpty()
+                    && accessor.getLevel() instanceof ServerLevel serverLevel) {
+                RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, serverLevel.registryAccess());
+                ComponentSerialization.CODEC.encodeStart(ops, reason.toComponent()).result()
+                        .ifPresent(tag -> data.put("Reason", tag));
+            }
+        }
+
+        @Override
+        public ResourceLocation getUid() {
+            return UID;
+        }
     }
 }

@@ -81,6 +81,7 @@ final class FuelTowerLogic implements ControllerLogic {
                 controller.maxProgress = 1;
                 fuelTank.fill(new FluidStack(ModFluids.ROCKET_FUEL.source(), ProcessTable.FUEL_TOWER_FUEL),
                         IFluidHandler.FluidAction.EXECUTE);
+                ControllerEffects.fuelTowerComplete(controller, level);
             }
             controller.setChanged();
             return;

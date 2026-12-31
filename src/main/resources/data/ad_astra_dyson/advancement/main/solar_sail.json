@@ -1,0 +1,35 @@
+{
+  "parent": "ad_astra_dyson:main/frame_module",
+  "display": {
+    "icon": {
+      "id": "ad_astra_dyson:solar_sail_module"
+    },
+    "title": {
+      "translate": "advancement.ad_astra_dyson.solar_sail.title"
+    },
+    "description": {
+      "translate": "advancement.ad_astra_dyson.solar_sail.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ad_astra_dyson:solar_sail_module"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ]
+}

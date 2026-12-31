@@ -23,38 +23,64 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Renders the rotating 7x7 turntable disc on top of the flat 7x7x1 maglev turntable.
+ * Client renderer for every controller block entity: dispatches to the rotating 7x7 turntable disc
+ * or to the launch pad's docked rocket.
  *
- * <p>The disc is a single textured thin slab (one 112x112 texture holding the 7x7 tile pattern) drawn
- * as an axis-aligned box, so the top face is flat and free of per-block seams or z-fighting with the
- * casing below. It turns smoothly toward the configured output side.</p>
+ * <p>The turntable disc is a single textured thin slab (one 112x112 texture holding the 7x7 tile
+ * pattern) drawn as an axis-aligned box, so the top face is flat and free of per-block seams or
+ * z-fighting with the casing below. It turns smoothly toward the configured output side with a
+ * kinematic profile: it accelerates up to {@link #MAX_TURN_SPEED}, brakes within the remaining
+ * distance and comes to rest exactly on the target side.</p>
  */
-public class TurntableRenderer implements BlockEntityRenderer<ControllerBlockEntity> {
+public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEntity> {
     private static final ResourceLocation DISC_TEXTURE = AdAstraDyson.id("textures/block/turntable_disc.png");
     /** Top of the 7x7x1 base blocks; the disc sits just above it. */
     private static final float DISC_Y = 1.01F;
     private static final float DISC_THICKNESS = 0.15F;
     private static final float HALF = 3.5F;
-    private static final float TURN_SPEED_DEGREES_PER_SECOND = 720.0F;
-    private static final Map<BlockPos, Float> DISPLAY_ANGLE = new HashMap<>();
+    /** Peak angular speed of the turntable disc in degrees per second. */
+    private static final float MAX_TURN_SPEED = 720.0F;
+    /** Angular acceleration / braking rate of the turntable disc in degrees per second squared. */
+    private static final float TURN_ACCELERATION = 1440.0F;
+    /** Below this remaining angle the disc snaps onto the target side. */
+    private static final float SNAP_DEGREES = 0.5F;
+
+    private static final class Spin {
+        float angle;
+        float velocity;
+    }
+
+    private static final Map<BlockPos, Spin> SPINS = new HashMap<>();
     private static final Map<BlockPos, Long> LAST_FRAME_NANOS = new HashMap<>();
 
-    public TurntableRenderer(BlockEntityRendererProvider.Context context) {
+    private final LaunchPadRenderer launchPadRenderer;
+
+    public ControllerRenderer(BlockEntityRendererProvider.Context context) {
+        this.launchPadRenderer = new LaunchPadRenderer(context);
     }
 
     /**
-     * The disc is centred three blocks in front of the controller and spans 7x7 blocks, so the
-     * default 1x1x1 controller bounding box would cull the whole disc whenever the controller block
-     * itself is just outside the camera frustum. Expand the render bounding box to cover the disc.
+     * The turntable disc is centred three blocks in front of the controller and spans 7x7 blocks,
+     * and the launch pad rocket reaches ~12 blocks above the 5x5 pad, so the default 1x1x1
+     * controller bounding box would cull them whenever the controller block itself is outside the
+     * camera frustum. Expand the render bounding box accordingly.
      */
     @Override
     public AABB getRenderBoundingBox(ControllerBlockEntity be) {
-        if (be.type().kind == MultiblockType.Kind.TURNTABLE
-                && be.getBlockState().getBlock() instanceof ControllerBlock) {
+        if (!(be.getBlockState().getBlock() instanceof ControllerBlock)) {
+            return new AABB(be.getBlockPos());
+        }
+        if (be.type().kind == MultiblockType.Kind.TURNTABLE) {
             BlockPos center = be.turntableCenter();
             return new AABB(center.getX() - HALF, be.getBlockPos().getY(), center.getZ() - HALF,
                     center.getX() + 1.0 + HALF, be.getBlockPos().getY() + 2.0,
                     center.getZ() + 1.0 + HALF);
+        }
+        if (be.type().kind == MultiblockType.Kind.LAUNCH_PAD) {
+            BlockPos center = be.launchPadCenter();
+            return new AABB(center.getX() - 2.0, be.getBlockPos().getY(), center.getZ() - 2.0,
+                    center.getX() + 3.0, be.getBlockPos().getY() + 14.0,
+                    center.getZ() + 3.0);
         }
         return new AABB(be.getBlockPos());
     }
@@ -62,6 +88,10 @@ public class TurntableRenderer implements BlockEntityRenderer<ControllerBlockEnt
     @Override
     public void render(ControllerBlockEntity be, float partialTick, PoseStack poseStack, MultiBufferSource buffer,
                        int packedLight, int packedOverlay) {
+        if (be.type().kind == MultiblockType.Kind.LAUNCH_PAD) {
+            launchPadRenderer.render(be, partialTick, poseStack, buffer, packedLight, packedOverlay);
+            return;
+        }
         if (be.type().kind != MultiblockType.Kind.TURNTABLE || !be.isFormed() || be.getLevel() == null) {
             return;
         }
@@ -131,29 +161,58 @@ public class TurntableRenderer implements BlockEntityRenderer<ControllerBlockEnt
                 .setNormal(poseStack.last(), nx, ny, nz);
     }
 
+    /**
+     * Advances the displayed disc angle toward {@code target} with a kinematic profile: accelerate
+     * at {@link #TURN_ACCELERATION} up to {@link #MAX_TURN_SPEED}, brake once the remaining angle
+     * is within the stopping distance, and snap onto the target when close enough.
+     */
     private static float smoothAngle(BlockPos pos, float target) {
         long now = System.nanoTime();
-        Float current = DISPLAY_ANGLE.get(pos);
-        if (current == null) {
-            DISPLAY_ANGLE.put(pos, target);
+        Spin spin = SPINS.get(pos);
+        if (spin == null) {
+            spin = new Spin();
+            spin.angle = target;
+            SPINS.put(pos, spin);
             LAST_FRAME_NANOS.put(pos, now);
             return target;
         }
         long last = LAST_FRAME_NANOS.getOrDefault(pos, now);
         LAST_FRAME_NANOS.put(pos, now);
-        double dt = Math.min(0.25, (now - last) / 1_000_000_000.0);
-        float delta = ((target - current) % 360.0F + 540.0F) % 360.0F - 180.0F;
-        if (Math.abs(delta) < 0.05F) {
-            DISPLAY_ANGLE.remove(pos);
+        float dt = (float) Math.min(0.25, (now - last) / 1_000_000_000.0);
+        if (dt <= 0.0F) {
+            return spin.angle;
+        }
+        float delta = ((target - spin.angle) % 360.0F + 540.0F) % 360.0F - 180.0F;
+        float absDelta = Math.abs(delta);
+        if (absDelta < SNAP_DEGREES) {
+            SPINS.remove(pos);
             LAST_FRAME_NANOS.remove(pos);
             return target;
         }
-        float step = (float) Math.min(Math.abs(delta), dt * TURN_SPEED_DEGREES_PER_SECOND);
-        float next = (current + Math.signum(delta) * step) % 360.0F;
+        float direction = delta > 0.0F ? 1.0F : -1.0F;
+        // Highest speed from which the disc can still brake to rest exactly on the target.
+        float targetSpeed = (float) Math.min(MAX_TURN_SPEED, Math.sqrt(2.0 * TURN_ACCELERATION * absDelta));
+        float along = spin.velocity * direction;
+        if (along < 0.0F || along < targetSpeed) {
+            // Accelerate (or first brake a wrong-way motion, e.g. after the output side changed).
+            along = Math.min(targetSpeed, along + TURN_ACCELERATION * dt);
+        } else {
+            // Brake at the maximum rate down to the speed that lands on the target.
+            along = Math.max(targetSpeed, along - TURN_ACCELERATION * dt);
+        }
+        float velocity = direction * along;
+        float step = velocity * dt;
+        if (step >= absDelta) {
+            SPINS.remove(pos);
+            LAST_FRAME_NANOS.remove(pos);
+            return target;
+        }
+        float next = (spin.angle + step) % 360.0F;
         if (next < 0.0F) {
             next += 360.0F;
         }
-        DISPLAY_ANGLE.put(pos, next);
+        spin.angle = next;
+        spin.velocity = velocity;
         return next;
     }
 }

@@ -1,0 +1,35 @@
+{
+  "parent": "ad_astra_dyson:main/launch_vehicle",
+  "display": {
+    "icon": {
+      "id": "ad_astra_dyson:solar_alloy_ingot"
+    },
+    "title": {
+      "translate": "advancement.ad_astra_dyson.solar_alloy.title"
+    },
+    "description": {
+      "translate": "advancement.ad_astra_dyson.solar_alloy.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ad_astra_dyson:solar_alloy_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ]
+}

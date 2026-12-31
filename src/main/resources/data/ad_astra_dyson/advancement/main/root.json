@@ -1,0 +1,35 @@
+{
+  "display": {
+    "icon": {
+      "id": "ad_astra_dyson:special_steel_ingot"
+    },
+    "title": {
+      "translate": "advancement.ad_astra_dyson.root.title"
+    },
+    "description": {
+      "translate": "advancement.ad_astra_dyson.root.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false,
+    "background": "minecraft:textures/gui/advancements/backgrounds/stone.png"
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ad_astra_dyson:special_steel_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ]
+}

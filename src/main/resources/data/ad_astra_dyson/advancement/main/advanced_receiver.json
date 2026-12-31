@@ -1,0 +1,35 @@
+{
+  "parent": "ad_astra_dyson:main/solar_alloy",
+  "display": {
+    "icon": {
+      "id": "ad_astra_dyson:advanced_laser_receiver_controller"
+    },
+    "title": {
+      "translate": "advancement.ad_astra_dyson.advanced_receiver.title"
+    },
+    "description": {
+      "translate": "advancement.ad_astra_dyson.advanced_receiver.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ad_astra_dyson:advanced_laser_receiver_controller"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ]
+}
