@@ -61,7 +61,7 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
 
     /**
      * The turntable disc is centred three blocks in front of the controller and spans 7x7 blocks,
-     * and the launch pad rocket reaches ~12 blocks above the 5x5 pad, so the default 1x1x1
+     * and the launch pad rocket climbs ~98 blocks during lift-off, so the default 1x1x1
      * controller bounding box would cull them whenever the controller block itself is outside the
      * camera frustum. Expand the render bounding box accordingly.
      */
@@ -78,8 +78,9 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
         }
         if (be.type().kind == MultiblockType.Kind.LAUNCH_PAD) {
             BlockPos center = be.launchPadCenter();
+            // Covers the docked rocket (~12 blocks) and the whole lift-off ascent (~98 blocks).
             return new AABB(center.getX() - 2.0, be.getBlockPos().getY(), center.getZ() - 2.0,
-                    center.getX() + 3.0, be.getBlockPos().getY() + 14.0,
+                    center.getX() + 3.0, be.getBlockPos().getY() + 122.0,
                     center.getZ() + 3.0);
         }
         return new AABB(be.getBlockPos());

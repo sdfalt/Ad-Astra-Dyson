@@ -112,8 +112,10 @@
     在 5×5 发射台中心竖直渲染火箭（喷口落在台面 y+1，箭尖约在控制器上方 11.75 格），朝向跟随控制器正面。
   - 新增 `ControllerRenderer`（取代原 `TurntableRenderer`）统一渲染所有控制器方块实体：转台画圆盘、发射台交给
     `LaunchPadRenderer`；渲染包围盒覆盖整个 7×7 圆盘 / 5×5 台面与 14 格高度，避免控制器本体在视锥外时被剔除。
-  - 升空动画：`ControllerBlockEntity` 新增 `liftTicks`（`LIFT_ANIMATION_TICKS = 30`，随更新包/存档同步）；发射成功时
-    置为 30，`LaunchPadLogic` 每 tick 递减并同步，渲染器按 `0.5·18·t²` 加速上升；发射台未成型时动画清零。
+  - 升空动画：`ControllerBlockEntity` 新增 `liftTicks`（`LIFT_ANIMATION_TICKS = 70`，即 3.5 秒；随更新包/存档同步）；
+    发射成功时置满，`LaunchPadLogic` 每 tick 递减并同步，渲染器按 `0.5·16·t²` 加速上升（最高约 98 格）并带火焰/浓烟尾迹；
+    发射台未成型时动画清零。模型在偏航旋转前先绕 Z 轴翻转 180°（实体模型 +Y 朝下，与物品渲染的 `Rz180` 一致），
+    火箭竖直（喷口在下、头锥在上），喷口落在台面 y+1、箭尖约在控制器上方 11.75 格。
   - 倒计时反馈：开始倒计时在台面中心播放 `BEACON_POWER_SELECT`；倒计时期间每 4 tick 冒烟、最后 1 秒加火焰与更多烟雾；
     原发射粒子/音效改为从台面中心（而非控制器位置）发出。
 - **多方块操作音效 / 粒子与转台缓动**：
@@ -167,3 +169,19 @@
 - **验证**：`./gradlew build --offline` 通过（含 `selfTest` 122/122；本轮只改注释/描述/文档与工具脚本，Java 逻辑未变，
   行为与 P3 相同）；`python tools/report_stats.py --check` 输出 “README.md stats block is up to date”。
   客户端与实机行为无变化，无需新增实机项。
+
+### P3 修正（2026-12-31 20:20，实机反馈）
+
+- 用户实机反馈：发射台升空时火箭上下颠倒（底朝上、头朝下），且升空距离太短、来不及看清就消失。
+- 原因：`LaunchVehicleModel` 与 Ad Astra 原版火箭模型一样采用实体模型空间（+Y 朝下，头锥在负 Y、喷口在正 Y）；
+  物品渲染器里有 `Rz180` 翻转，而新的 `LaunchPadRenderer` 漏了这一步，导致模型以 +Y 朝上渲染（倒立）。
+- 修正：
+  - `LaunchPadRenderer` 在偏航旋转后补上 `Axis.ZP.rotationDegrees(180)`，模型原点相应抬高到
+    `PAD_FLOOR_Y + 3.25`（翻转后喷口在原点下方 3.25 格），火箭竖直、喷口落在台面 y+1、箭尖在控制器上方 11.75 格。
+  - 升空动画从 30 tick / 加速度 18 改为 **70 tick（3.5 秒）/ 加速度 16 格/s²**，最高上升约 98 格；上升公式抽为
+    `ControllerBlockEntity.liftRise(elapsedTicks)` 供渲染器与服务端粒子共用；升空期间每 tick 在火箭喷口处补火焰与浓烟尾迹
+    （`LaunchPadLogic.liftTrail`），便于看清飞行轨迹。
+  - `ControllerRenderer` 的发射台渲染包围盒高度由 14 格扩到 122 格，覆盖整个升空轨迹（避免抬头看火箭时被视锥剔除）。
+- 验证：`./gradlew build --offline` 通过（`selfTest` 122/122）；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,037,662 字节，
+  sha256 `67fdd890182aec0af83d4789cf0a8b6ba8a9a14f19d302eabe210e601cfb90b9`，`.sha256` 与测试服 `mods/` 已同步。
+  实机观感（火箭朝向、升空高度与时长、尾迹）待用户确认。

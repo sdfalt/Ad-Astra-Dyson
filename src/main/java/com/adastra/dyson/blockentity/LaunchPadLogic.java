@@ -54,6 +54,7 @@ final class LaunchPadLogic implements ControllerLogic {
             if (controller.liftTicks == 0 || (controller.liftTicks & 1) == 0) {
                 controller.syncToClient();
             }
+            liftTrail(controller, level);
         }
         controller.pullEnergy();
         BlockPos pos = controller.getBlockPos();
@@ -178,6 +179,22 @@ final class LaunchPadLogic implements ControllerLogic {
         // Countdown start cue: a short power-up hum at the pad centre.
         BlockPos center = controller.launchPadCenter();
         level.playSound(null, center, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.0F, 1.3F);
+    }
+
+    /** Flame and smoke trail that follows the ascending rocket during the lift-off animation. */
+    private static void liftTrail(ControllerBlockEntity controller, ServerLevel level) {
+        BlockPos center = controller.launchPadCenter();
+        double elapsed = ControllerBlockEntity.LIFT_ANIMATION_TICKS - controller.liftTicks;
+        double rise = ControllerBlockEntity.liftRise(elapsed);
+        double x = center.getX() + 0.5;
+        double z = center.getZ() + 0.5;
+        double nozzleY = center.getY() + 1.0 + rise + 0.4;
+        level.sendParticles(ParticleTypes.FLAME,
+                x + (level.random.nextDouble() - 0.5) * 0.8, nozzleY, z + (level.random.nextDouble() - 0.5) * 0.8,
+                2, 0.05, 0.15, 0.05, 0.02);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE,
+                x + (level.random.nextDouble() - 0.5) * 1.0, nozzleY - 0.5, z + (level.random.nextDouble() - 0.5) * 1.0,
+                1, 0.08, 0.1, 0.08, 0.01);
     }
 
     /** Smoke while the countdown runs, with a stronger flame/smoke plume during the last second. */

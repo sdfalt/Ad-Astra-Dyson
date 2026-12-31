@@ -79,8 +79,10 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     public static final int ENERGY_CAPACITY = 200_000;
     /** Internal buffer of the advanced laser receiver, big enough to pass 200,000,000 FE/t each tick. */
     public static final int ADVANCED_ENERGY_CAPACITY = 200_000_000;
-    /** Length of the launch pad lift-off animation in ticks (client-side rocket ascent). */
-    public static final int LIFT_ANIMATION_TICKS = 30;
+    /** Length of the launch pad lift-off animation in ticks (client-side rocket ascent, 3.5 s). */
+    public static final int LIFT_ANIMATION_TICKS = 70;
+    /** Upward acceleration (blocks / s^2) of the lift-off animation, shared by renderer and smoke trail. */
+    public static final double LIFT_ACCELERATION = 16.0;
     private static final int LAUNCH_ENERGY = 2_000;
 
     private final MultiblockType type;
@@ -258,6 +260,12 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     /** Remaining ticks of the launch pad lift-off animation; 0 when no rocket is lifting off. */
     public int liftTicks() {
         return liftTicks;
+    }
+
+    /** Height (blocks) the rocket has risen after {@code elapsedTicks} of lift-off animation. */
+    public static double liftRise(double elapsedTicks) {
+        double seconds = elapsedTicks / 20.0;
+        return 0.5 * LIFT_ACCELERATION * seconds * seconds;
     }
 
     /** Formed turntable whose 7x7x1 footprint contains the given cell, or null. */
