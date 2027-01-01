@@ -5,7 +5,11 @@ import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import com.adastra.dyson.menu.GuiLayout;
 import com.adastra.dyson.menu.PackedData;
 import com.adastra.dyson.multiblock.MultiblockType;
+import com.adastra.dyson.world.PayloadRouting;
+import com.adastra.dyson.world.TurntableRouting;
 import com.adastra.dyson.util.LaunchRules;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -19,7 +23,36 @@ import java.util.List;
  * so the screen only handles widgets, rendering order and input.
  */
 final class ControllerInfoContent {
+    /** Turntable world-derived status (output belts / legacy belts), re-scanned every 5 client ticks or on topology change. */
+    private static long turntableWorldTick = Long.MIN_VALUE;
+    private static long turntableWorldEpoch = Long.MIN_VALUE;
+    private static int cachedTurntableOutputStatus = -1;
+    private static boolean cachedTurntableLegacyBelts;
+
     private ControllerInfoContent() {
+    }
+
+    /** Side-panel lines of a maglev turntable, caching the client world scan (output / legacy belts). */
+    static List<Component> turntablePanelLines(PackedData.View d, @Nullable Minecraft minecraft, BlockPos pos) {
+        long gameTime = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : Long.MIN_VALUE;
+        long epoch = minecraft != null && minecraft.level != null
+                ? PayloadRouting.routeEpoch(minecraft.level) : PayloadRouting.routeEpoch();
+        if (gameTime != Long.MIN_VALUE && (turntableWorldTick == Long.MIN_VALUE || gameTime < turntableWorldTick
+                || gameTime - turntableWorldTick >= 5 || epoch != turntableWorldEpoch)) {
+            turntableWorldTick = gameTime;
+            turntableWorldEpoch = epoch;
+            cachedTurntableOutputStatus = -1;
+            cachedTurntableLegacyBelts = false;
+            if (minecraft != null && minecraft.level != null
+                    && minecraft.level.getBlockEntity(pos) instanceof ControllerBlockEntity be
+                    && be.type().kind == MultiblockType.Kind.TURNTABLE) {
+                cachedTurntableOutputStatus = TurntableRouting.outputSideStatus(minecraft.level, be);
+                cachedTurntableLegacyBelts = TurntableRouting.legacyBeltsOnControllerLayer(minecraft.level, be);
+            }
+        }
+        int rotateCost = ControllerBlockEntity.rotateCost(1);
+        boolean hasEnergy = d.get(GuiLayout.C_ENERGY) >= rotateCost;
+        return turntableInfoLines(d, cachedTurntableOutputStatus, cachedTurntableLegacyBelts, hasEnergy, rotateCost);
     }
 
     /** Status line of the launch pad GUI when no countdown is running. */

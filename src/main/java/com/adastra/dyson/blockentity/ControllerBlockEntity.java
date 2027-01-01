@@ -10,7 +10,6 @@ import com.adastra.dyson.multiblock.MultiblockValidator;
 import com.adastra.dyson.network.SyncControllerStatusPayload;
 import com.adastra.dyson.recipe.ProcessTable;
 import com.adastra.dyson.registry.ModBlockEntities;
-import com.adastra.dyson.registry.ModRegistry;
 import com.adastra.dyson.util.LaunchRules;
 import com.adastra.dyson.util.MachineUtil;
 import com.adastra.dyson.util.ModEnergyStorage;
@@ -113,50 +112,17 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     List<BlockPos> indexedPorts = List.of();
     MultiblockValidator.Reason status = MultiblockValidator.Reason.NONE;
     int checkCooldown;
+    /** Set when a neighbouring block changed: validate on the next server tick instead of waiting for the periodic scan. */
+    boolean validateRequested;
     int outputHintCooldown;
     Map<HatchKind, List<BlockPos>> hatches = new EnumMap<>(HatchKind.class);
 
     // Internal buffer: hatches charge it through receiveInternal and recipes drain it through
     // extractInternal. External access is disabled because controllers are not energy endpoints.
     final ModEnergyStorage energy;
-    final ItemStackHandler payload = new ItemStackHandler(1) {
-        @Override
-        protected void onContentsChanged(int slot) {
-            setChanged();
-        }
-
-        @Override
-        public boolean isItemValid(int slot, ItemStack stack) {
-            return PayloadHolder.isPayload(stack);
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return 1;
-        }
-    };
+    final ItemStackHandler payload = ControllerInventory.payloadHandler(this);
     /** Launch vehicle docked in a launch pad (single slot, launch vehicles only). */
-    final ItemStackHandler rocket = new ItemStackHandler(1) {
-        @Override
-        protected void onContentsChanged(int slot) {
-            setChanged();
-            // The renderer draws the docked rocket from the synced "HasRocket" flag, so push the
-            // block entity update whenever the vehicle is inserted, removed or replaced.
-            if (!suppressSync && level != null && !level.isClientSide) {
-                syncToClient();
-            }
-        }
-
-        @Override
-        public boolean isItemValid(int slot, ItemStack stack) {
-            return stack.is(ModRegistry.LAUNCH_VEHICLE.get());
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return 1;
-        }
-    };
+    final ItemStackHandler rocket = ControllerInventory.rocketHandler(this);
 
     int progress;
     int maxProgress = 1;
@@ -552,6 +518,11 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     }
 
     // ---- structure validation / index (see ControllerStructure) ---------------------------
+    /** Asks for a structure validation on the next server tick (called when a neighbouring block changes). */
+    public void requestValidation() {
+        validateRequested = true;
+    }
+
     void validate(ServerLevel level) {
         ControllerStructure.validate(this, level);
     }
@@ -691,7 +662,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
-        if (--checkCooldown <= 0) {
+        if (validateRequested || --checkCooldown <= 0) {
+            validateRequested = false;
             checkCooldown = 20;
             validate(serverLevel);
         }

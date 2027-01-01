@@ -1,7 +1,6 @@
 package com.adastra.dyson.entity;
 
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
-import com.adastra.dyson.registry.ModComponents;
 import com.adastra.dyson.registry.ModRegistry;
 import com.adastra.dyson.util.PayloadModules;
 import com.adastra.dyson.world.PayloadOccupancy;
@@ -15,7 +14,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -26,7 +24,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 /**
  * Physical payload module (orbital frame 3x3x6 or solar sail 3x1x3) travelling on the heavy-load
@@ -343,61 +340,11 @@ public class PayloadModuleEntity extends Entity {
     }
 
     private InteractionResult dismantle(Player player) {
-        if (!(level() instanceof ServerLevel) || isRemoved()) {
-            return InteractionResult.PASS;
-        }
-        ItemStack module = moduleStack();
-        for (ItemStack material : PayloadModules.materialsFor(getModuleType())) {
-            if (player instanceof ServerPlayer serverPlayer) {
-                ItemHandlerHelper.giveItemToPlayer(serverPlayer, material.copy());
-            } else {
-                player.getInventory().add(material.copy());
-            }
-        }
-        if (player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.displayClientMessage(Component.translatable(
-                    "message.ad_astra_dyson.payload.dismantled", module.getHoverName()), true);
-            serverPlayer.getCooldowns().addCooldown(ModRegistry.PAYLOAD_DISMANTLER.get(), 10);
-        }
-        discard();
-        return InteractionResult.sidedSuccess(player.level().isClientSide);
+        return PayloadInteractions.dismantle(this, player);
     }
 
     private InteractionResult loadIntoRocket(Player player, ItemStack rocket) {
-        if (!(level() instanceof ServerLevel) || isRemoved()) {
-            return InteractionResult.PASS;
-        }
-        int code = rocket.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
-        int type = getModuleType();
-        int next;
-        if (type == PayloadModules.FRAME) {
-            if (code != 0) {
-                if (player instanceof ServerPlayer serverPlayer) {
-                    serverPlayer.displayClientMessage(Component.translatable(
-                            "message.ad_astra_dyson.rocket.cargo_full"), true);
-                }
-                return InteractionResult.sidedSuccess(true);
-            }
-            next = 1;
-        } else {
-            if (code > 0 || -code >= PayloadModules.ROCKET_MAX_SAILS) {
-                if (player instanceof ServerPlayer serverPlayer) {
-                    serverPlayer.displayClientMessage(Component.translatable(
-                            "message.ad_astra_dyson.rocket.cargo_full"), true);
-                }
-                return InteractionResult.sidedSuccess(true);
-            }
-            next = code - 1;
-        }
-        rocket.set(ModComponents.ROCKET_CARGO.get(), next);
-        if (player instanceof ServerPlayer serverPlayer) {
-            int loaded = type == PayloadModules.FRAME ? 1 : -next;
-            int max = type == PayloadModules.FRAME ? PayloadModules.ROCKET_MAX_FRAMES : PayloadModules.ROCKET_MAX_SAILS;
-            serverPlayer.displayClientMessage(Component.translatable(
-                    "message.ad_astra_dyson.rocket.loaded", moduleStack().getHoverName(), loaded, max), true);
-        }
-        discard();
-        return InteractionResult.sidedSuccess(player.level().isClientSide);
+        return PayloadInteractions.loadIntoRocket(this, player, rocket);
     }
 
     @Override

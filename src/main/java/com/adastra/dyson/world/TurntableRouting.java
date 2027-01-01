@@ -109,10 +109,15 @@ public final class TurntableRouting {
         return result;
     }
 
-    /** Conveyor node just outside the centre of one side of the turntable, on the disc/belt layer. */
+    /**
+     * Conveyor node just outside the centre of one side of the turntable, on the disc/belt layer.
+     * Shares the horizontal offset with {@link #outerRowOffsets(Direction, int)} (the same outer
+     * row is used at the legacy base layer by {@link #legacyBeltsOnControllerLayer}).
+     */
     public static BlockPos sideRailPos(ControllerBlockEntity turntable, int side) {
-        BlockPos flat = turntable.turntableCenter().relative(sideDirection(turntable, side), OUTER_ROW_DISTANCE);
-        return new BlockPos(flat.getX(), turntableRailY(turntable), flat.getZ());
+        BlockPos offset = sideRailOffset(turntable.getBlockState().getValue(ControllerBlock.FACING), side);
+        BlockPos center = turntable.turntableCenter();
+        return new BlockPos(center.getX() + offset.getX(), turntableRailY(turntable), center.getZ() + offset.getZ());
     }
 
     /** Conveyor node just outside the centre of the turntable's configured input side. */

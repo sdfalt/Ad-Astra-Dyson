@@ -50,11 +50,6 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     /** Channel sent to the server and not yet echoed back by the synced container data (-1 = none). */
     private int pendingChannel = -1;
     private long pendingChannelUntil;
-    /** Turntable world-derived status (output belts / legacy belts), re-scanned every 5 client ticks. */
-    private long turntableWorldTick = Long.MIN_VALUE;
-    private long turntableWorldEpoch = Long.MIN_VALUE;
-    private int cachedTurntableOutputStatus = -1;
-    private boolean cachedTurntableLegacyBelts;
 
     public ControllerScreen(ControllerMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
@@ -234,26 +229,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     /** Lines shown in the side information box next to the GUI. */
     private List<Component> infoPanelLines(PackedData.View d) {
         if (kind == MultiblockType.Kind.TURNTABLE) {
-            long gameTime = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : Long.MIN_VALUE;
-            long epoch = minecraft != null && minecraft.level != null
-                    ? PayloadRouting.routeEpoch(minecraft.level) : PayloadRouting.routeEpoch();
-            if (gameTime != Long.MIN_VALUE && (turntableWorldTick == Long.MIN_VALUE || gameTime < turntableWorldTick
-                    || gameTime - turntableWorldTick >= 5 || epoch != turntableWorldEpoch)) {
-                turntableWorldTick = gameTime;
-                turntableWorldEpoch = epoch;
-                cachedTurntableOutputStatus = -1;
-                cachedTurntableLegacyBelts = false;
-                if (minecraft != null && minecraft.level != null
-                        && minecraft.level.getBlockEntity(menu.pos()) instanceof ControllerBlockEntity be
-                        && be.type().kind == MultiblockType.Kind.TURNTABLE) {
-                    cachedTurntableOutputStatus = TurntableRouting.outputSideStatus(minecraft.level, be);
-                    cachedTurntableLegacyBelts = TurntableRouting.legacyBeltsOnControllerLayer(minecraft.level, be);
-                }
-            }
-            int rotateCost = ControllerBlockEntity.rotateCost(1);
-            boolean hasEnergy = d.get(GuiLayout.C_ENERGY) >= rotateCost;
-            return ControllerInfoContent.turntableInfoLines(d, cachedTurntableOutputStatus, cachedTurntableLegacyBelts,
-                    hasEnergy, rotateCost);
+            return ControllerInfoContent.turntablePanelLines(d, minecraft, menu.pos());
         }
         return ControllerInfoContent.infoPanelLines(kind, d, menu.getSlot(0).getItem());
     }

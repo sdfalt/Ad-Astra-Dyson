@@ -649,3 +649,27 @@
 - **验证**：`./gradlew build --offline` 通过（`selfTest` 236/236）；带 4 前置的 `./gradlew runServer --offline` 冒烟
   `Done (2.063s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,109,499 字节，sha256
   `c1bc280a46837779345b245815c2b4b7fc60d44305b8267df0429c83d9cc1185`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+
+### 世界级 GameTests、过时文档修正与 P2 收尾（2027-01-01 16:22）
+
+- **世界级自动测试（GameTests）**：`build.gradle` 新增 `gameTestServer` 运行配置（`run/gametest` 目录，`./gradlew runGameTestServer --offline`），
+  新增 `src/main/java/com/adastra/dyson/gametest/DysonGameTests.java` 与最小平台模板 `data/ad_astra_dyson/structure/gametest_platform.nbt`（11×6×11 石台），
+  4 项真实服务端测试全部通过（`All 4 required tests passed :)`）：
+  - `turntableFormsWithCollisionAndAlignedHeight`：按蓝图生成 7×7×1 转台 → 成型、圆盘/传送带节点表面高度完全一致、
+    碰撞板恰好 1 个、输出侧朝内传送带状态为 1、`getUpdateTag` 携带 `Formed`/`TurntableInput`；
+  - `payloadRidesFromInputBeltToOutputBelt`：载荷从东侧输入带驶上圆盘、停留转向后从正面输出带离开（`currentNode` 到达输出带）；
+  - `legacyLayerBeltIsDetectedButDoesNotFeed`：旧摆放（底座层）传送带被 `legacyBeltsOnControllerLayer` 检出、不算进料轨、
+    `turntableAtDifferentY` 能定位到上方转台；
+  - `brokenTurntableReseatsPayloadAndRemovesCollision`：拆掉控制器后圆盘上载荷自动落座到 4 格外传送带、碰撞板在宽限期后移除。
+  运行前需把 4 个前置放入 `run/gametest/mods` 并放 `eula.txt`；模板放在 `data/ad_astra_dyson/structure/`，测试用模板相对坐标（结构底层相对 y=1，底座在 y=2、轨道层 y=3）。
+- **过时文档修正**：README 把 EMI 排除区域/进度条跳转/配方信息页/拖拽填充/填充按钮标为已实机确认正常；长期缺口收敛为「只有中/英文、完整生存数值节奏待反馈」；
+  载荷悬停不再提出自动掉落等改进（保持可用载荷拆解器回收的现状）；构建章节加入 `runGameTestServer` 命令；已知缺口改为「纯逻辑自检 236 项 + 世界级 GameTests 4 项」并列出未覆盖项（客户端渲染/界面、能量网络、JEI/EMI 页面）。
+- **P2 收尾**：
+  - 拆 `blockentity/ControllerInventory`（58 行：载荷/火箭单槽 `ItemStackHandler`）与 `entity/PayloadInteractions`（81 行：拆解/装车右键交互），
+    `ControllerBlockEntity` 805→777 行、`PayloadModuleEntity` 448→394 行；
+  - `ControllerBlock.neighborChanged` 请求下一 tick 立即校验（`requestValidation()`，周期校验保留 20 tick 兜底远处结构改动）；
+  - `ControllerInfoContent` 接管转台侧边信息框的世界状态缓存与组装（`ControllerScreen` 332→308 行），`ControllerScreen` 不再保留 kind 特判分支；
+  - `ControllerTurntableControl` 缩进整理、`TurntableRouting.sideRailPos` 复用 `sideRailOffset` 并补注释、清理未用导入。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 236/236）；`./gradlew runGameTestServer --offline` 4/4 通过；
+  带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.144s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar`
+  1,117,805 字节，sha256 `0e25ad97752d736b56c587f9cbc8ab77ecb1c03951dfcccc152c90857393ec6c`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。

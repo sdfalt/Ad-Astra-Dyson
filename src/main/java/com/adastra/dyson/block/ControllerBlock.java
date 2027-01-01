@@ -116,6 +116,16 @@ public class ControllerBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos,
+                                   boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, block, fromPos, movedByPiston);
+        PayloadRouting.invalidateRoutes(level);
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
+            controller.requestValidation();
+        }
+    }
+
+    @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         PayloadRouting.invalidateRoutes(level);
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
