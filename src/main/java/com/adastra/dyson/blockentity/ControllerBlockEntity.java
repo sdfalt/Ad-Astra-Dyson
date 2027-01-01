@@ -14,6 +14,8 @@ import com.adastra.dyson.registry.ModBlockEntities;
 import com.adastra.dyson.registry.ModComponents;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.registry.ModRegistry;
+import com.adastra.dyson.util.LaunchRules;
+import com.adastra.dyson.util.MachineUtil;
 import com.adastra.dyson.util.ModEnergyStorage;
 import com.adastra.dyson.util.PayloadHolder;
 import com.adastra.dyson.util.PayloadModules;
@@ -48,7 +50,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -106,8 +110,6 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     /** Inclusive range of the cargo channel shared by launch pads and station receivers. */
     public static final int CHANNEL_MIN = 0;
     public static final int CHANNEL_MAX = 1000;
-    /** Fuel tank size (mB) of the station receiver that collects cargo fuel shipped by launch vehicles. */
-    public static final int STATION_FUEL_CAPACITY = 16_000;
     private static final int LAUNCH_ENERGY = 2_000;
 
     private final MultiblockType type;
@@ -195,6 +197,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
      * delivers to a station receiver on the same channel, so several pads and receivers can coexist.
      */
     private int channel = CHANNEL_MIN;
+    /** Launch condition mode of a launch pad (see {@link LaunchRules}). */
+    private int launchMode = LaunchRules.DEFAULT_MODE;
 
     public ControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CONTROLLER.get(), pos, state);
@@ -238,7 +242,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         // the station receiver collects cargo fuel shipped by launch vehicles and outputs it.
         if (type.kind == MultiblockType.Kind.FUEL_TOWER || type.kind == MultiblockType.Kind.LAUNCH_MATRIX
                 || type.kind == MultiblockType.Kind.LAUNCH_PAD || type.kind == MultiblockType.Kind.STATION_RECEIVER) {
-            int tankCapacity = type.kind == MultiblockType.Kind.STATION_RECEIVER ? STATION_FUEL_CAPACITY : 8_000;
+            int tankCapacity = type.kind == MultiblockType.Kind.STATION_RECEIVER
+                    ? Config.STATION_FUEL_CAPACITY.get() : 8_000;
             fuelTank = new FluidTank(tankCapacity, f -> f.getFluid() == ModFluids.ROCKET_FUEL.source()) {
                 @Override
                 protected void onContentsChanged() {
@@ -286,9 +291,14 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return channel;
     }
 
+    /** Clamps a channel value to the valid 0..{@link #CHANNEL_MAX} range. */
+    public static int clampChannel(int value) {
+        return Math.max(CHANNEL_MIN, Math.min(CHANNEL_MAX, value));
+    }
+
     /** Sets the cargo channel, clamped to 0..{@link #CHANNEL_MAX}; returns true when it changed. */
     public boolean setChannel(int value) {
-        int clamped = Math.max(CHANNEL_MIN, Math.min(CHANNEL_MAX, value));
+        int clamped = clampChannel(value);
         if (!supportsChannel() || clamped == channel) {
             return false;
         }
@@ -296,6 +306,102 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         setChanged();
         syncToClient();
         return true;
+    }
+
+    /**
+     * Finds another formed controller of the same kind (launch pad or station receiver) in any
+     * loaded dimension that already uses {@code channel}; used so one channel can only be assigned
+     * once per role (one launch pad and one station receiver per channel).
+     */
+    @Nullable
+    public static ControllerBlockEntity findChannelOwner(MinecraftServer server, MultiblockType.Kind kind,
+                                                         int channel, @Nullable ControllerBlockEntity except) {
+        if (kind != MultiblockType.Kind.LAUNCH_PAD && kind != MultiblockType.Kind.STATION_RECEIVER) {
+            return null;
+        }
+        for (ControllerBlockEntity candidate : ControllerIndex.of(server).controllers(kind)) {
+            if (candidate != null && candidate != except && !candidate.isRemoved() && candidate.isFormed()
+                    && candidate.type.kind == kind && candidate.channel == channel) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /** Launch condition mode of a launch pad (see {@link LaunchRules}). */
+    public int launchMode() {
+        return launchMode;
+    }
+
+    /** Cycles the launch condition mode of a launch pad and notifies the player. */
+    public boolean cycleLaunchMode(ServerPlayer player) {
+        if (type.kind != MultiblockType.Kind.LAUNCH_PAD) {
+            return false;
+        }
+        launchMode = LaunchRules.nextMode(launchMode);
+        setChanged();
+        syncToClient();
+        player.displayClientMessage(Component.translatable("message.ad_astra_dyson.launch_pad.mode_set",
+                Component.translatable(launchModeKey(launchMode))), true);
+        return true;
+    }
+
+    /** Translatable name of a launch condition mode. */
+    public static String launchModeKey(int mode) {
+        return switch (LaunchRules.clampMode(mode)) {
+            case LaunchRules.MODE_FUEL_FULL -> "gui.ad_astra_dyson.launch_pad.mode.fuel";
+            case LaunchRules.MODE_BOTH_FULL -> "gui.ad_astra_dyson.launch_pad.mode.both";
+            default -> "gui.ad_astra_dyson.launch_pad.mode.payload";
+        };
+    }
+
+    /** Pulls {@code fluid} from this controller's fluid input hatches into {@code target}. */
+    void pullFluidFromInputs(Fluid fluid, FluidTank target) {
+        if (level == null || target == null || target.getSpace() <= 0) {
+            return;
+        }
+        for (HatchBlockEntity hatch : hatchesOf(HatchKind.FLUID_INPUT)) {
+            if (target.getSpace() <= 0) {
+                break;
+            }
+            FluidTank source = hatch.tank();
+            if (source.isEmpty() || source.getFluid().getFluid() != fluid) {
+                continue;
+            }
+            int space = target.getSpace();
+            FluidStack drained = source.drain(new FluidStack(fluid, space), IFluidHandler.FluidAction.EXECUTE);
+            if (!drained.isEmpty()) {
+                target.fill(drained, IFluidHandler.FluidAction.EXECUTE);
+            }
+        }
+    }
+
+    /**
+     * Pushes fluid from {@code tank} into this controller's fluid output hatches, then into
+     * adjacent fluid handlers when the hatches are full.
+     */
+    void pushFluidToOutputs(ServerLevel level, FluidTank tank) {
+        if (tank == null || tank.getFluidAmount() <= 0) {
+            return;
+        }
+        int before = tank.getFluidAmount();
+        FluidStack push = tank.getFluid().copy();
+        for (HatchBlockEntity hatch : hatchesOf(HatchKind.FLUID_OUTPUT)) {
+            if (push.isEmpty()) {
+                break;
+            }
+            int accepted = hatch.tank().fill(push, IFluidHandler.FluidAction.EXECUTE);
+            push.shrink(accepted);
+        }
+        if (!push.isEmpty()) {
+            FluidStack left = MachineUtil.pushFluidToNeighbors(level, worldPosition, push);
+            push.shrink(push.getAmount() - left.getAmount());
+        }
+        int moved = before - push.getAmount();
+        if (moved > 0) {
+            tank.drain(moved, IFluidHandler.FluidAction.EXECUTE);
+            setChanged();
+        }
     }
 
     /** Side the payload enters the turntable from, relative to the controller facing (0 = front/facing direction, 1 = right, 2 = back/controller side, 3 = left). */
@@ -457,6 +563,11 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         } else {
             index.removeStationReceiver(dimension, worldPosition);
         }
+        if (active && type.kind == MultiblockType.Kind.LAUNCH_PAD) {
+            index.putLaunchPad(dimension, this);
+        } else {
+            index.removeLaunchPad(dimension, worldPosition);
+        }
     }
 
     /** Removes this controller from every index (called when the block entity is removed). */
@@ -475,6 +586,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
             indexedPorts = List.of();
         }
         index.removeStationReceiver(dimension, worldPosition);
+        index.removeLaunchPad(dimension, worldPosition);
         PayloadRouting.invalidateRoutes();
     }
 
@@ -771,11 +883,13 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         tag.putInt("TurntableInput", turntableInput);
         tag.putInt("TurntableOutput", turntableOutput);
         tag.putInt("Channel", channel);
+        tag.putInt("LaunchMode", launchMode);
         tag.putBoolean("Formed", formed);
         tag.putInt("LiftTicks", liftTicks);
         tag.putInt("ArrivalTicks", arrivalTicks);
         tag.putBoolean("HasRocket", !rocket.getStackInSlot(0).isEmpty());
         tag.putInt("Channel", channel);
+        tag.putInt("LaunchMode", launchMode);
         return tag;
     }
 
@@ -1075,6 +1189,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                     case GuiLayout.C_AUX5 -> aux(5);
                     case GuiLayout.C_AUX6 -> aux(6);
                     case GuiLayout.C_CHANNEL -> channel;
+                    case GuiLayout.C_LAUNCH_MODE -> launchMode;
                     default -> 0;
                 };
             }
@@ -1133,7 +1248,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                 case 2 -> stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_FUEL.get(), 0);
                 case 3 -> cargo;
                 case 4 -> cargo == 0 ? 0 : SpaceStationHelper.cargoFuelCost(cargo);
-                case 5 -> LaunchPadLogic.status(serverLevel, stack, channel);
+                case 5 -> LaunchPadLogic.status(serverLevel, stack, channel, launchMode);
                 case 6 -> stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0);
                 default -> 0;
             };
@@ -1172,6 +1287,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         tag.putInt("TurntableInput", turntableInput);
         tag.putInt("TurntableOutput", turntableOutput);
         tag.putInt("Channel", channel);
+        tag.putInt("LaunchMode", launchMode);
         if (!payload.getStackInSlot(0).isEmpty()) {
             tag.put("Payload", payload.getStackInSlot(0).save(registries));
         }
@@ -1226,7 +1342,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
             turntableOutput = (turntableAngle / 90) % 4;
         }
         turntableInput = tag.contains("TurntableInput") ? Math.floorMod(tag.getInt("TurntableInput"), 4) : 2;
-        channel = Math.max(CHANNEL_MIN, Math.min(CHANNEL_MAX, tag.getInt("Channel")));
+        channel = clampChannel(tag.getInt("Channel"));
+        launchMode = LaunchRules.clampMode(tag.getInt("LaunchMode"));
         checkCooldown = 0;
         if (tag.contains("Payload")) {
             payload.setStackInSlot(0, ItemStack.parseOptional(registries, tag.getCompound("Payload")));

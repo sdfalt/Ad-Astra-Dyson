@@ -30,6 +30,9 @@ public final class Config {
     public static final ModConfigSpec.IntValue ROCKET_CARGO_FUEL_CAPACITY = BUILDER
             .comment("Cargo fuel tank size (mB) of a launch vehicle: extra rocket fuel shipped to the space station as cargo (0 disables).")
             .defineInRange("rocketCargoFuelCapacity", 8_000, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue STATION_FUEL_CAPACITY = BUILDER
+            .comment("Cargo fuel tank size (mB) of a space station receiving module (fuel shipped by launch vehicles).")
+            .defineInRange("stationFuelCapacity", 16_000, 1, 1_000_000);
     public static final ModConfigSpec.IntValue ROCKET_FUEL_PER_FRAME = BUILDER
             .comment("mB of advanced rocket fuel consumed per frame module carried.")
             .defineInRange("rocketFuelPerFrame", 1_000, 0, 1_000_000);

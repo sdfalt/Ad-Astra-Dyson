@@ -6,6 +6,7 @@ import com.adastra.dyson.entity.RocketCollisionEntity;
 import com.adastra.dyson.registry.ModComponents;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.registry.ModRegistry;
+import com.adastra.dyson.util.LaunchRules;
 import com.adastra.dyson.world.SpaceStationHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -28,9 +29,9 @@ import net.neoforged.neoforge.items.ItemStackHandler;
  * fuel tank (extra fuel shipped to the space station), accepts a vehicle from the item input hatch
  * (or a right-click / the GUI slot), loads payload modules delivered by the conveyor through the
  * back 3x3 orbital docking port (or module items from the item input hatch / a right-click)
- * straight into the vehicle, and once the vehicle carries cargo (modules and/or cargo fuel) with
- * enough propellant it counts down and delivers the cargo to the station receiving module on the
- * pad's channel.
+ * straight into the vehicle. Once the vehicle satisfies the selected launch condition (full payload,
+ * full cargo fuel, or both; see {@link LaunchRules}) with enough propellant it counts down and
+ * delivers the cargo to the station receiving module on the pad's channel.
  */
 final class LaunchPadLogic implements ControllerLogic {
     /** FE consumed by the launch pad per launch. */
@@ -78,23 +79,7 @@ final class LaunchPadLogic implements ControllerLogic {
         BlockPos pos = controller.getBlockPos();
         // 1. rocket fuel from the fluid input hatch into the pad tank.
         FluidTank fuelTank = controller.fuelTank;
-        if (fuelTank != null && fuelTank.getSpace() > 0) {
-            for (HatchBlockEntity hatch : controller.hatchesOf(HatchKind.FLUID_INPUT)) {
-                FluidTank source = hatch.tank();
-                if (source.isEmpty() || source.getFluid().getFluid() != ModFluids.ROCKET_FUEL.source()) {
-                    continue;
-                }
-                int space = fuelTank.getSpace();
-                if (space <= 0) {
-                    break;
-                }
-                FluidStack drained = source.drain(new FluidStack(source.getFluid().getFluid(), space),
-                        IFluidHandler.FluidAction.EXECUTE);
-                if (!drained.isEmpty()) {
-                    fuelTank.fill(drained, IFluidHandler.FluidAction.EXECUTE);
-                }
-            }
-        }
+        controller.pullFluidFromInputs(ModFluids.ROCKET_FUEL.source(), fuelTank);
         // 2. take a launch vehicle from the item input hatch when the pad is empty.
         if (controller.rocket.getStackInSlot(0).isEmpty()) {
             for (HatchBlockEntity hatch : controller.hatchesOf(HatchKind.ITEM_INPUT)) {
@@ -164,11 +149,15 @@ final class LaunchPadLogic implements ControllerLogic {
                 }
             }
         }
-        // 4. countdown: abort if the vehicle or its cargo disappears, otherwise launch at the end.
+        // 4. countdown: abort if the vehicle, its cargo or the launch condition goes away,
+        // otherwise launch at the end.
         if (controller.progress > 0) {
+            int countdownCargo = stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
+            int countdownFuel = stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0);
             if (stack.isEmpty()
-                    || (stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0) == 0
-                    && stack.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0) <= 0)) {
+                    || (countdownCargo == 0 && countdownFuel <= 0)
+                    || !LaunchRules.isLaunchReady(controller.launchMode(), countdownCargo, countdownFuel,
+                    Config.ROCKET_CARGO_FUEL_CAPACITY.get())) {
                 controller.progress = 0;
                 controller.maxProgress = 1;
                 controller.setChanged();
@@ -205,8 +194,13 @@ final class LaunchPadLogic implements ControllerLogic {
             controller.setChanged();
             return;
         }
-        // 5. start the countdown once the docked vehicle is loaded and everything is ready.
+        // 5. start the countdown once the docked vehicle satisfies the launch condition (payload
+        // full / fuel full / both full) and everything else is ready.
+        int cargo = stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
+        int cargoFuel = stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0);
         if (stack.isEmpty() || controller.energy.getEnergyStored() < LAUNCH_COST
+                || !LaunchRules.isLaunchReady(controller.launchMode(), cargo, cargoFuel,
+                Config.ROCKET_CARGO_FUEL_CAPACITY.get())
                 || SpaceStationHelper.check(level, stack, controller.channel()) != SpaceStationHelper.LaunchResult.OK) {
             return;
         }
@@ -323,11 +317,42 @@ final class LaunchPadLogic implements ControllerLogic {
     /**
      * Launch pad status shown in the GUI: 0 no vehicle, 1 ready, 2 no cargo, 3 wrong dimension,
      * 4 space station not loaded, 5 not enough fuel, 6 no station receiving module,
-     * 7 no receiving module on this pad's channel, 8 the receiver's cargo-fuel tank is full.
+     * 7 no receiving module on this pad's channel, 8 the receiver's cargo-fuel tank is full,
+     * 9 waiting for a full payload load, 10 waiting for full cargo fuel, 11 waiting for both.
      */
-    static int status(ServerLevel level, ItemStack stack, int channel) {
+    static int status(ServerLevel level, ItemStack stack, int channel, int mode) {
         if (stack.isEmpty()) {
             return 0;
+        }
+        int cargo = stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
+        int cargoFuel = stack.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0);
+        int fuelCapacity = Config.ROCKET_CARGO_FUEL_CAPACITY.get();
+        boolean payloadFull = LaunchRules.isPayloadFull(cargo);
+        boolean fuelFull = fuelCapacity <= 0 || cargoFuel >= fuelCapacity;
+        switch (LaunchRules.clampMode(mode)) {
+            case LaunchRules.MODE_PAYLOAD_FULL -> {
+                if (!payloadFull) {
+                    return cargo == 0 ? 2 : 9;
+                }
+            }
+            case LaunchRules.MODE_FUEL_FULL -> {
+                if (fuelCapacity > 0 && !fuelFull) {
+                    return 10;
+                }
+                if (fuelCapacity <= 0 && !payloadFull) {
+                    return cargo == 0 ? 2 : 9;
+                }
+            }
+            case LaunchRules.MODE_BOTH_FULL -> {
+                if (!payloadFull) {
+                    return cargo == 0 ? 2 : 9;
+                }
+                if (!fuelFull) {
+                    return 10;
+                }
+            }
+            default -> {
+            }
         }
         return switch (SpaceStationHelper.check(level, stack, channel)) {
             case OK -> 1;

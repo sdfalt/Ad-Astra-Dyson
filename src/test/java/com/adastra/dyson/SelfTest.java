@@ -1,7 +1,12 @@
 package com.adastra.dyson;
 
+import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import com.adastra.dyson.compat.ProcessLayout;
+import com.adastra.dyson.menu.GuiLayout;
 import com.adastra.dyson.menu.PackedData;
+import com.adastra.dyson.multiblock.HatchKind;
+import com.adastra.dyson.multiblock.MultiblockType;
+import com.adastra.dyson.util.LaunchRules;
 import com.adastra.dyson.recipe.MachineProcess;
 import com.adastra.dyson.world.DysonRingData;
 import com.google.gson.JsonObject;
@@ -44,6 +49,7 @@ public final class SelfTest {
         processLayoutGeometry();
         langParityAndReferences();
         advancementTree();
+        launchRules();
         System.out.println();
         System.out.println("SelfTest: " + passed + " passed, " + failures.size() + " failed");
         for (String failure : failures) {
@@ -194,6 +200,50 @@ public final class SelfTest {
         check("category sized to widest recipe", forList.width() == 214 && forList.arrowX() == 126 && forList.outX() == 154);
         check("height with stats", ProcessLayout.height(40) == 64);
         check("height without stats", ProcessLayout.height(0) == 56);
+    }
+
+    // ---- launch pad launch conditions / structural invariants -------------------------------
+
+    private static void launchRules() {
+        check("launch mode count", LaunchRules.MODE_COUNT == 3);
+        check("default launch mode is payload full", LaunchRules.DEFAULT_MODE == LaunchRules.MODE_PAYLOAD_FULL);
+        check("next mode cycles", LaunchRules.nextMode(0) == 1 && LaunchRules.nextMode(1) == 2
+                && LaunchRules.nextMode(2) == 0);
+        check("invalid mode clamped", LaunchRules.clampMode(-1) == 0 && LaunchRules.clampMode(99) == 0);
+        check("frame payload full", LaunchRules.isPayloadFull(1));
+        check("no payload not full", !LaunchRules.isPayloadFull(0));
+        check("partial sails not full", !LaunchRules.isPayloadFull(-5));
+        check("six sails full", LaunchRules.isPayloadFull(-6));
+        check("payload mode waits for partial sails",
+                !LaunchRules.isLaunchReady(LaunchRules.MODE_PAYLOAD_FULL, -5, 0, 8000));
+        check("payload mode ready with frame",
+                LaunchRules.isLaunchReady(LaunchRules.MODE_PAYLOAD_FULL, 1, 0, 8000));
+        check("fuel mode waits for partial fuel",
+                !LaunchRules.isLaunchReady(LaunchRules.MODE_FUEL_FULL, 0, 7999, 8000));
+        check("fuel mode ready with full fuel",
+                LaunchRules.isLaunchReady(LaunchRules.MODE_FUEL_FULL, 0, 8000, 8000));
+        check("fuel mode ignores payload",
+                LaunchRules.isLaunchReady(LaunchRules.MODE_FUEL_FULL, -2, 8000, 8000));
+        check("both mode needs payload",
+                !LaunchRules.isLaunchReady(LaunchRules.MODE_BOTH_FULL, 0, 8000, 8000));
+        check("both mode needs fuel",
+                !LaunchRules.isLaunchReady(LaunchRules.MODE_BOTH_FULL, 1, 4000, 8000));
+        check("both mode ready when both full",
+                LaunchRules.isLaunchReady(LaunchRules.MODE_BOTH_FULL, 1, 8000, 8000));
+        check("disabled fuel tank falls back to payload",
+                LaunchRules.isLaunchReady(LaunchRules.MODE_FUEL_FULL, 1, 0, 0)
+                        && !LaunchRules.isLaunchReady(LaunchRules.MODE_FUEL_FULL, -1, 0, 0));
+        check("station receiver requires fluid output hatch",
+                MultiblockType.SPACE_STATION_RECEIVER.requiredHatchCounts()
+                        .getOrDefault(HatchKind.FLUID_OUTPUT, 0) == 1);
+        check("launch pad requires fluid input hatch",
+                MultiblockType.LAUNCH_PAD.requiredHatchCounts()
+                        .getOrDefault(HatchKind.FLUID_INPUT, 0) == 1);
+        check("controller data layout", GuiLayout.C_DATA_COUNT == 19 && GuiLayout.C_CHANNEL == 17
+                && GuiLayout.C_LAUNCH_MODE == 18);
+        check("channel clamp", ControllerBlockEntity.clampChannel(-5) == 0
+                && ControllerBlockEntity.clampChannel(1000) == 1000
+                && ControllerBlockEntity.clampChannel(5000) == 1000);
     }
 
     // ---- language files ----------------------------------------------------------------------

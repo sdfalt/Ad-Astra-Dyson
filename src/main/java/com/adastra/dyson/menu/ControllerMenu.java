@@ -23,12 +23,14 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Status menu for the eleven multiblock controllers. Most controllers are read-only; the station
  * receiving module exposes its payload feed slot and the launch pad exposes its launch vehicle
- * slot (launch matrix and deconstructor are fed only by conveyor entities), and the turntable gets
- * buttons to choose its input and output sides.
+ * slot (launch matrix and deconstructor are fed only by conveyor entities), the turntable gets
+ * buttons to choose its input and output sides, and the launch pad gets a button to cycle its
+ * launch condition (payload full / fuel full / both full).
  */
 public class ControllerMenu extends AbstractContainerMenu {
     public static final int BUTTON_CYCLE_INPUT = 0;
     public static final int BUTTON_CYCLE_OUTPUT = 1;
+    public static final int BUTTON_CYCLE_LAUNCH_MODE = 2;
 
     private final BlockPos pos;
     private final MultiblockType type;
@@ -126,6 +128,12 @@ public class ControllerMenu extends AbstractContainerMenu {
             }
             if (id == BUTTON_CYCLE_OUTPUT) {
                 return blockEntity.cycleTurntableOutput(serverPlayer);
+            }
+        }
+        if (type.kind == MultiblockType.Kind.LAUNCH_PAD
+                && player instanceof ServerPlayer serverPlayer && blockEntity != null) {
+            if (id == BUTTON_CYCLE_LAUNCH_MODE) {
+                return blockEntity.cycleLaunchMode(serverPlayer);
             }
         }
         return false;

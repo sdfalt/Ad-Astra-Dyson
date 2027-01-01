@@ -3,7 +3,6 @@ package com.adastra.dyson.blockentity;
 import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.recipe.ProcessTable;
 import com.adastra.dyson.registry.ModFluids;
-import com.adastra.dyson.util.MachineUtil;
 import com.adastra.dyson.world.SolarStation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.material.Fluid;
@@ -38,25 +37,7 @@ final class FuelTowerLogic implements ControllerLogic {
         controller.pullEnergy();
         // 1. push fuel to output hatches / neighbours
         FluidTank fuelTank = controller.fuelTank;
-        if (fuelTank.getFluidAmount() > 0) {
-            int before = fuelTank.getFluidAmount();
-            FluidStack push = fuelTank.getFluid().copy();
-            for (HatchBlockEntity hatch : controller.hatchesOf(HatchKind.FLUID_OUTPUT)) {
-                if (push.isEmpty()) {
-                    break;
-                }
-                int accepted = hatch.tank().fill(push, IFluidHandler.FluidAction.EXECUTE);
-                push.shrink(accepted);
-            }
-            if (!push.isEmpty()) {
-                FluidStack left = MachineUtil.pushFluidToNeighbors(level, controller.getBlockPos(), push);
-                push.shrink(push.getAmount() - left.getAmount());
-            }
-            int moved = before - push.getAmount();
-            if (moved > 0) {
-                fuelTank.drain(moved, IFluidHandler.FluidAction.EXECUTE);
-            }
-        }
+        controller.pushFluidToOutputs(level, fuelTank);
         // 2. pull hydrogen / oxygen from fluid input hatches
         for (HatchBlockEntity hatch : controller.hatchesOf(HatchKind.FLUID_INPUT)) {
             FluidTank source = hatch.tank();

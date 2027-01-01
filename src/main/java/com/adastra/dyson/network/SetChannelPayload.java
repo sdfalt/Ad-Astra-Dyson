@@ -2,6 +2,7 @@ package com.adastra.dyson.network;
 
 import com.adastra.dyson.AdAstraDyson;
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
+import com.adastra.dyson.multiblock.MultiblockType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -43,8 +44,18 @@ public record SetChannelPayload(BlockPos pos, int channel) implements CustomPack
                     || !controller.supportsChannel()) {
                 return;
             }
-            int clamped = Math.max(ControllerBlockEntity.CHANNEL_MIN,
-                    Math.min(ControllerBlockEntity.CHANNEL_MAX, payload.channel()));
+            int clamped = ControllerBlockEntity.clampChannel(payload.channel());
+            ControllerBlockEntity owner = ControllerBlockEntity.findChannelOwner(
+                    player.server, controller.type().kind, clamped, controller);
+            if (owner != null && clamped != controller.channel()) {
+                // One channel can only be assigned once per role: another launch pad (or station
+                // receiver) already uses it.
+                Component message = Component.translatable(controller.type().kind == MultiblockType.Kind.LAUNCH_PAD
+                        ? "message.ad_astra_dyson.channel.in_use_launch_pad"
+                        : "message.ad_astra_dyson.channel.in_use_station", clamped);
+                player.displayClientMessage(message, true);
+                return;
+            }
             controller.setChannel(clamped);
             player.displayClientMessage(
                     Component.translatable("message.ad_astra_dyson.channel.set", clamped), true);

@@ -46,7 +46,7 @@ public final class GuiLayout {
     public static final int H_FLUID = 4;
 
     // ---- controller ContainerData indices ------------------------------------------------
-    public static final int C_DATA_COUNT = 18;
+    public static final int C_DATA_COUNT = 19;
     public static final int C_ENERGY = 0;
     public static final int C_MAX_ENERGY = 1;
     public static final int C_PROGRESS = 2;
@@ -66,6 +66,8 @@ public final class GuiLayout {
     public static final int C_AUX6 = 16;
     /** Cargo channel of a launch pad / station receiver (0..1000). */
     public static final int C_CHANNEL = 17;
+    /** Launch condition mode of a launch pad (0 payload full, 1 fuel full, 2 both full). */
+    public static final int C_LAUNCH_MODE = 18;
 
     public record Rect(int x, int y, int w, int h) {
         public boolean isInside(int mx, int my) {
@@ -161,13 +163,13 @@ public final class GuiLayout {
     public static final int CONTROLLER_LINE_ENERGY_Y = 29;
     public static final int CONTROLLER_LINE_PROGRESS_Y = 40;
     public static final int CONTROLLER_LINE_EXTRA_Y = 63;
-    /** Channel row of the launch pad / station receiver screens: label, edit box, apply button, range hint. */
+    /** Channel row of the launch pad / station receiver screens: label, edit box, apply button. */
     public static final int CONTROLLER_CHANNEL_LABEL_X = 28;
     public static final int CONTROLLER_CHANNEL_LABEL_Y = 61;
-    public static final Rect CONTROLLER_CHANNEL_BOX = new Rect(50, 59, 40, 12);
-    public static final Rect CONTROLLER_CHANNEL_BUTTON = new Rect(92, 59, 28, 12);
-    public static final int CONTROLLER_CHANNEL_RANGE_X = 124;
-    public static final int CONTROLLER_CHANNEL_RANGE_Y = 61;
+    public static final Rect CONTROLLER_CHANNEL_BOX = new Rect(50, 59, 36, 12);
+    public static final Rect CONTROLLER_CHANNEL_BUTTON = new Rect(88, 59, 24, 12);
+    /** Launch condition mode button of the launch pad screen (right of the channel row). */
+    public static final Rect CONTROLLER_LAUNCH_MODE_BUTTON = new Rect(116, 59, 56, 12);
 
     private GuiLayout() {
     }

@@ -45,6 +45,8 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     private EditBox channelBox;
     @Nullable
     private Button channelApply;
+    @Nullable
+    private Button launchModeButton;
     /** Channel sent to the server and not yet echoed back by the synced container data (-1 = none). */
     private int pendingChannel = -1;
     private long pendingChannelUntil;
@@ -101,6 +103,19 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                     .tooltip(Tooltip.create(Component.translatable("gui.ad_astra_dyson.channel.tooltip")))
                     .build();
             addRenderableWidget(channelApply);
+        }
+        if (kind == MultiblockType.Kind.LAUNCH_PAD) {
+            GuiLayout.Rect mode = GuiLayout.CONTROLLER_LAUNCH_MODE_BUTTON;
+            launchModeButton = Button.builder(Component.empty(), b -> {
+                        if (minecraft != null && minecraft.gameMode != null) {
+                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+                                    ControllerMenu.BUTTON_CYCLE_LAUNCH_MODE);
+                        }
+                    })
+                    .bounds(leftPos + mode.x(), topPos + mode.y(), mode.w(), mode.h())
+                    .tooltip(Tooltip.create(Component.translatable("gui.ad_astra_dyson.launch_pad.mode.tooltip")))
+                    .build();
+            addRenderableWidget(launchModeButton);
         }
     }
 
@@ -178,8 +193,9 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             GuiRenderHelper.drawProgress(g, leftPos + progress.x(), topPos + progress.y(), progress.w(), progress.h(),
                     d.get(GuiLayout.C_AUX3), 360);
         } else {
-            if (kind == MultiblockType.Kind.LAUNCH_MATRIX) {
-                // The launch matrix has no crafting progress; reuse the bar for its rocket fuel buffer.
+            if (kind == MultiblockType.Kind.LAUNCH_MATRIX || kind == MultiblockType.Kind.STATION_RECEIVER) {
+                // No crafting progress: reuse the bar for the rocket fuel buffer (launch matrix) or
+                // the cargo fuel tank (station receiving module).
                 GuiRenderHelper.drawBar(g, leftPos + progress.x(), topPos + progress.y(), progress.w(), progress.h(),
                         d.get(GuiLayout.C_TANK3), d.get(GuiLayout.C_TANK3_CAP), 0xFFC25A16, 0xFFFFC070);
             } else {
@@ -249,6 +265,12 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                         GuiRenderHelper.exact(rate)), x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
                         GuiRenderHelper.COLOR_GOOD, false);
             }
+        } else if (kind == MultiblockType.Kind.STATION_RECEIVER) {
+            int fuel = d.get(GuiLayout.C_TANK3);
+            g.drawString(font, Component.translatable("gui.ad_astra_dyson.station.fuel_line",
+                            GuiRenderHelper.exact(fuel), GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3_CAP))),
+                    x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
+                    fuel > 0 ? GuiRenderHelper.COLOR_TEXT : GuiRenderHelper.COLOR_DIM, false);
         } else if (kind == MultiblockType.Kind.FUEL_TOWER && minecraft != null && minecraft.level != null
                 && SolarStation.isSolarStation(minecraft.level)) {
             // The fuel tower cannot run in the solar station: too hot to produce.
@@ -278,9 +300,6 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             g.drawString(font, Component.translatable("gui.ad_astra_dyson.channel.label"),
                     GuiLayout.CONTROLLER_CHANNEL_LABEL_X, GuiLayout.CONTROLLER_CHANNEL_LABEL_Y,
                     GuiRenderHelper.COLOR_LABEL, false);
-            g.drawString(font, Component.translatable("gui.ad_astra_dyson.channel.range"),
-                    GuiLayout.CONTROLLER_CHANNEL_RANGE_X, GuiLayout.CONTROLLER_CHANNEL_RANGE_Y,
-                    GuiRenderHelper.COLOR_DIM, false);
             return;
         }
         switch (kind) {
@@ -327,6 +346,9 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             case 7 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_receiver_channel",
                     d.get(GuiLayout.C_CHANNEL));
             case 8 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.receiver_fuel_full");
+            case 9 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.wait_payload_full");
+            case 10 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.wait_fuel_full");
+            case 11 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.wait_both_full");
             default -> Component.translatable("gui.ad_astra_dyson.line.idle");
         };
     }
@@ -344,6 +366,12 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             if (channelApply != null) {
                 channelApply.visible = formed;
                 channelApply.active = formed;
+            }
+            if (launchModeButton != null) {
+                launchModeButton.visible = formed;
+                launchModeButton.active = formed;
+                launchModeButton.setMessage(Component.translatable(
+                        ControllerBlockEntity.launchModeKey(d.get(GuiLayout.C_LAUNCH_MODE))));
             }
             syncChannelBox(d.get(GuiLayout.C_CHANNEL));
         }
@@ -437,7 +465,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
         }
         GuiLayout.Rect progress = GuiLayout.CONTROLLER_PROGRESS;
         if (progress.isInside(mx, my)) {
-            if (kind == MultiblockType.Kind.LAUNCH_MATRIX) {
+            if (kind == MultiblockType.Kind.LAUNCH_MATRIX || kind == MultiblockType.Kind.STATION_RECEIVER) {
                 GuiRenderHelper.tooltip(g, List.of(Component.translatable("gui.ad_astra_dyson.tooltip.fluid",
                         GuiRenderHelper.fluidName(fuelFluidId(ModFluids.ROCKET_FUEL)),
                         GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3)),

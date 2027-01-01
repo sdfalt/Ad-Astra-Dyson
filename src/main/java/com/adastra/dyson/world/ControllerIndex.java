@@ -1,6 +1,7 @@
 package com.adastra.dyson.world;
 
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
+import com.adastra.dyson.multiblock.MultiblockType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -36,6 +37,7 @@ public final class ControllerIndex {
     private final Map<ResourceKey<Level>, Map<Long, ControllerBlockEntity>> turntableCells = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<BlockPos, ControllerBlockEntity>> ports = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<BlockPos, ControllerBlockEntity>> stationReceivers = new HashMap<>();
+    private final Map<ResourceKey<Level>, Map<BlockPos, ControllerBlockEntity>> launchPads = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<Long, Integer>> forcedChunks = new HashMap<>();
 
     private ControllerIndex() {
@@ -61,6 +63,7 @@ public final class ControllerIndex {
         turntableCells.remove(dimension);
         ports.remove(dimension);
         stationReceivers.remove(dimension);
+        launchPads.remove(dimension);
         forcedChunks.remove(dimension);
     }
 
@@ -134,6 +137,37 @@ public final class ControllerIndex {
     public Collection<ControllerBlockEntity> stationReceivers(ResourceKey<Level> dimension) {
         Map<BlockPos, ControllerBlockEntity> map = stationReceivers.get(dimension);
         return map == null ? List.of() : new ArrayList<>(map.values());
+    }
+
+    // ---- launch pads (channel uniqueness checks) --------------------------------------------
+
+    public void putLaunchPad(ResourceKey<Level> dimension, ControllerBlockEntity pad) {
+        launchPads.computeIfAbsent(dimension, key -> new HashMap<>()).put(pad.getBlockPos(), pad);
+    }
+
+    public void removeLaunchPad(ResourceKey<Level> dimension, BlockPos pos) {
+        Map<BlockPos, ControllerBlockEntity> map = launchPads.get(dimension);
+        if (map != null) {
+            map.remove(pos);
+            if (map.isEmpty()) {
+                launchPads.remove(dimension);
+            }
+        }
+    }
+
+    /**
+     * All formed controllers of the given kind across every loaded dimension (launch pads or
+     * station receivers), used to keep cargo channels unique per controller kind.
+     */
+    public Collection<ControllerBlockEntity> controllers(MultiblockType.Kind kind) {
+        Map<ResourceKey<Level>, Map<BlockPos, ControllerBlockEntity>> source =
+                kind == MultiblockType.Kind.LAUNCH_PAD ? launchPads
+                        : kind == MultiblockType.Kind.STATION_RECEIVER ? stationReceivers : Map.of();
+        List<ControllerBlockEntity> result = new ArrayList<>();
+        for (Map<BlockPos, ControllerBlockEntity> map : source.values()) {
+            result.addAll(map.values());
+        }
+        return result;
     }
 
     // ---- forced chunks -----------------------------------------------------------------------

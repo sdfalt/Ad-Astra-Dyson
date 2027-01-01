@@ -1,11 +1,7 @@
 package com.adastra.dyson.blockentity;
 
-import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.registry.ModFluids;
 import net.minecraft.server.level.ServerLevel;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 /**
  * Launch matrix: fed only by physical payload entities on the conveyor. The routing calls
@@ -21,23 +17,6 @@ final class LaunchMatrixLogic implements ControllerLogic {
             return;
         }
         controller.pullEnergy();
-        FluidTank fuelTank = controller.fuelTank;
-        if (fuelTank != null && fuelTank.getSpace() > 0) {
-            for (HatchBlockEntity hatch : controller.hatchesOf(HatchKind.FLUID_INPUT)) {
-                FluidTank source = hatch.tank();
-                if (source.isEmpty() || source.getFluid().getFluid() != ModFluids.ROCKET_FUEL.source()) {
-                    continue;
-                }
-                int space = fuelTank.getSpace();
-                if (space <= 0) {
-                    break;
-                }
-                FluidStack drained = source.drain(new FluidStack(source.getFluid().getFluid(), space),
-                        IFluidHandler.FluidAction.EXECUTE);
-                if (!drained.isEmpty()) {
-                    fuelTank.fill(drained, IFluidHandler.FluidAction.EXECUTE);
-                }
-            }
-        }
+        controller.pullFluidFromInputs(ModFluids.ROCKET_FUEL.source(), controller.fuelTank);
     }
 }

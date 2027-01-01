@@ -122,26 +122,6 @@ public final class SpaceStationHelper {
         return LaunchResult.OK;
     }
 
-    /** Translatable failure reason for a launch result; {@code rocket} supplies the fuel numbers. */
-    public static Component failureMessage(LaunchResult result, ItemStack rocket, int channel) {
-        return switch (result) {
-            case NO_CARGO -> Component.translatable("message.ad_astra_dyson.rocket.no_cargo");
-            case WRONG_DIMENSION -> Component.translatable("message.ad_astra_dyson.rocket.wrong_dimension");
-            case NO_STATION -> Component.translatable("message.ad_astra_dyson.rocket.no_station");
-            case NO_FUEL -> {
-                int code = rocket.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
-                int fuel = rocket.getOrDefault(ModComponents.ROCKET_FUEL.get(), 0);
-                yield Component.translatable("message.ad_astra_dyson.rocket.no_fuel", fuel, cargoFuelCost(code));
-            }
-            case NO_RECEIVER -> Component.translatable("message.ad_astra_dyson.rocket.no_receiver");
-            case NO_RECEIVER_CHANNEL -> Component.translatable(
-                    "message.ad_astra_dyson.rocket.no_receiver_channel", channel);
-            case RECEIVER_FUEL_FULL -> Component.translatable(
-                    "message.ad_astra_dyson.rocket.receiver_fuel_full");
-            case OK -> Component.empty();
-        };
-    }
-
     /**
      * Success message for a completed launch; pass the cargo code and cargo fuel captured before
      * the launch.

@@ -336,3 +336,28 @@
     README 同步更正上一轮的“无温度限制”表述。
 - **验证**：`./gradlew build --offline` 通过（`selfTest` 122/122）；带 4 前置的 `./gradlew runServer --offline` 冒烟通过、无 ERROR/异常；
   新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,057,141 字节，sha256 `ecd0de8cd8ff0a71cee0daf9cc026ace30a6117e40170cdf23a3e6127797b851`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+
+## 功能与打磨：发射条件三模式、接收模块燃料界面、频道唯一、P2/P3（2027-01-01 08:53，用户需求）
+
+- **发射条件三模式（发射台）**：
+  - 新增 `util/LaunchRules`（纯逻辑：`MODE_PAYLOAD_FULL=0` 默认 / `MODE_FUEL_FULL=1` / `MODE_BOTH_FULL=2`，`isPayloadFull`（1 框架或 6 帆）、
+    `isFuelFull`、`isLaunchReady`、`nextMode`/`clampMode`；燃料罐容量为 0 时燃料模式回退为满载负荷）。
+  - `ControllerBlockEntity` 新增 `launchMode`（NBT `LaunchMode`、更新包、逻辑数据槽 `C_LAUNCH_MODE`，`C_DATA_COUNT` 18→19）与 `cycleLaunchMode`；
+    `ControllerMenu` 新增 `BUTTON_CYCLE_LAUNCH_MODE`；`ControllerScreen` 在发射台界面频道行右侧加切换按钮（满载负荷 / 满载燃料 / 满载负荷+燃料），
+    提示当前条件；`LaunchPadLogic` 只在满足条件时开始倒计时，倒计时中条件被破坏即中止；状态码新增 9/10/11（等待满载负荷/燃料/两者）。
+    默认「满载负荷」使空火箭/只有燃料时不再自动发射，解决此前燃料自动往返循环。
+- **接收模块燃料界面可见**：`ControllerScreen` 把接收模块原本空置的进度条改为燃料条（`C_TANK3`/`C_TANK3_CAP`），进度行显示「燃料：x / 16,000 mB」，
+  悬停进度条显示流体提示；接收模块燃料罐容量改为配置 `stationFuelCapacity`（默认 16000，`ControllerBlockEntity.STATION_FUEL_CAPACITY` 常量移除）。
+- **一个频道只能设置一次**：`ControllerIndex` 新增已成型发射台索引与 `controllers(kind)`；`ControllerBlockEntity.findChannelOwner` 按同类控制器
+  （发射台之间、接收模块之间，允许一个发射台与一个接收模块共用同一频道配对）检查占用；`SetChannelPayload` 设置前校验，冲突时提示
+  「频道 N 已被其他运载火箭发射台/空间站接收模块使用（一个频道只能设置一次）」并拒绝。
+- **P2 文档/生成器**：README 更新过时描述（空间站接收模块正面底部右为必需流体输出仓、旧存档需补放）、发射条件/频道唯一/接收模块燃料界面说明、
+  已知缺口（自检 143 项、新功能待实机）；`tools/gen_conveyor.py` 的空间站接收模块与燃料塔 JEI 信息模板同步为当前文案；
+  JEI 文案中的容量注明默认值与配置项。
+- **P3 测试/重构**：`SelfTest` 新增 21 项检查（现 143 项：发射条件三模式与边界、禁用燃料罐回退、接收模块必需流体输出仓、
+  发射台必需流体输入仓、`GuiLayout` 数据索引、频道限幅）；`ControllerBlockEntity` 抽出 `pullFluidFromInputs` / `pushFluidToOutputs`
+  供发射台、发射矩阵、燃料塔、接收模块共用；删除无调用者的 `SpaceStationHelper.failureMessage`。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 143/143）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.172s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,059,851 字节，sha256
+  `788f56502818777101fd0b9b8cdd7c19e7b436fef578ffc6dab2e24bfe0ffc57`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  界面按钮、等待状态、燃料条与频道冲突提示待玩家实机确认。
