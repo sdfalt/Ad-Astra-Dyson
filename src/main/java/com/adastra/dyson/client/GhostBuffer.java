@@ -19,11 +19,6 @@ final class GhostBuffer implements MultiBufferSource {
         this.alpha = alpha;
     }
 
-    /** The wrapped buffer source (used to reuse a GhostBuffer across frames). */
-    MultiBufferSource delegate() {
-        return this.delegate;
-    }
-
     @Override
     public VertexConsumer getBuffer(RenderType type) {
         return this.cache.computeIfAbsent(type,

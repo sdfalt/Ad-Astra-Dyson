@@ -47,7 +47,8 @@ import java.util.TreeMap;
  * layer is current) used to run for every rendered frame and again for every Jade ray trace. It
  * now runs once per client tick into a {@link Scan} snapshot that both the renderer and
  * {@link #targetedGhost()} read, and the action-bar status line is only rebuilt when its content
- * actually changes instead of every frame.</p>
+ * actually changes instead of every frame. The ghost vertex wrapper is created fresh every frame
+ * because the buffer source finishes its BufferBuilders in endBatch.</p>
  */
 @EventBusSubscriber(modid = AdAstraDyson.MOD_ID, value = Dist.CLIENT)
 public final class ProjectionRenderer {
@@ -59,7 +60,6 @@ public final class ProjectionRenderer {
     private static Direction facing = Direction.NORTH;
     private static BlockPos lockedOrigin;
     private static Scan scan;
-    private static GhostBuffer ghostBuffer;
     private static long lastMessageKey = Long.MIN_VALUE;
     private static long lastMessageTick = Long.MIN_VALUE;
 
@@ -286,7 +286,10 @@ public final class ProjectionRenderer {
             pose.pushPose();
             pose.translate(-camera.x, -camera.y, -camera.z);
             MultiBufferSource source = mc.renderBuffers().bufferSource();
-            GhostBuffer ghosts = ghostBuffer(source);
+            // A fresh wrapper per frame: BufferSource#getBuffer hands out a BufferBuilder that is
+            // finished by endBatch below, so a cached consumer would be stale on the next frame
+            // ("Not building!" crash).
+            GhostBuffer ghosts = new GhostBuffer(source, GHOST_ALPHA);
             for (MultiblockBlueprint.PlannedBlock block : current.ghosts) {
                 pose.pushPose();
                 pose.translate(block.pos().getX(), block.pos().getY(), block.pos().getZ());
@@ -348,11 +351,4 @@ public final class ProjectionRenderer {
         return key;
     }
 
-    /** Reuses one {@link GhostBuffer} as long as the underlying buffer source instance is unchanged. */
-    private static GhostBuffer ghostBuffer(MultiBufferSource source) {
-        if (ghostBuffer == null || ghostBuffer.delegate() != source) {
-            ghostBuffer = new GhostBuffer(source, GHOST_ALPHA);
-        }
-        return ghostBuffer;
-    }
 }

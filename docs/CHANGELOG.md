@@ -377,3 +377,17 @@
   `Done (2.030s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,060,240 字节，sha256
   `707f00341eec2893cdb0eee3992f24a0fb43e29cacc46845a1c4c1080894f385`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   界面读数排版与按钮文字待用户实机确认。
+
+### 修复：投影渲染导致客户端崩溃（2027-01-01 09:18，实机崩溃日志）
+
+- 现象：手持投影工具/结构放置器显示多方块投影时游戏立刻崩溃：`java.lang.IllegalStateException: Not building!` at
+  `GhostBuffer$AlphaVertexConsumer.addVertex` ← `ProjectionRenderer.onRenderLevel`（`renderSingleBlock`）。
+- 根因：P2 优化时为避免每帧新建 `GhostBuffer`，按底层 `MultiBufferSource` 实例复用了同一个 `GhostBuffer`，
+  其中按 `RenderType` 缓存的 `VertexConsumer` 是上一帧的 `BufferBuilder`；每帧末尾 `endBatch(RenderType.translucent())`
+  会结束该 BufferBuilder，下一帧继续向它写顶点就触发 “Not building!”。
+- 修正：`ProjectionRenderer` 每帧新建 `GhostBuffer`（撤销跨帧复用），保留每帧内按 RenderType 的缓存；
+  删除 `GhostBuffer.delegate()` 与 `ProjectionRenderer.ghostBuffer` 静态字段/辅助方法；投影扫描快照（每 tick 一次）与动作栏节流保持不变。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 143/143）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (1.966s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,060,104 字节，sha256
+  `c96a76a38f958ee6e639d015c5861518af8b30dd55814e45cb1de0fd61b10d1a`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  客户端投影显示待用户实机确认。
