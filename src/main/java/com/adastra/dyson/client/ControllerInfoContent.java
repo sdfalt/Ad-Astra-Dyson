@@ -108,6 +108,45 @@ final class ControllerInfoContent {
         return Component.translatable("gui.ad_astra_dyson.station.phase.returning");
     }
 
+    /**
+     * Side information box lines for a maglev turntable: current input/output sides, whether the
+     * output side has a usable belt, a warning when old belts sit on the base layer instead of the
+     * disc layer, and the turning energy cost / power state.
+     */
+    static List<Component> turntableInfoLines(PackedData.View d, int outputStatus, boolean legacyBelts,
+                                              boolean hasEnergy, int rotateCost) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("gui.ad_astra_dyson.turntable.line",
+                Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX1)),
+                Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX2))));
+        if (outputStatus == 0) {
+            lines.add(Component.translatable("gui.ad_astra_dyson.turntable.panel.output_ready")
+                    .withStyle(style -> style.withColor(GuiRenderHelper.COLOR_GOOD)));
+        } else if (outputStatus == 1) {
+            lines.add(Component.translatable("gui.ad_astra_dyson.turntable.panel.output_inward")
+                    .withStyle(style -> style.withColor(GuiRenderHelper.COLOR_WARN)));
+        } else if (outputStatus == 2) {
+            lines.add(Component.translatable("gui.ad_astra_dyson.turntable.panel.output_empty")
+                    .withStyle(style -> style.withColor(GuiRenderHelper.COLOR_WARN)));
+        }
+        if (legacyBelts) {
+            lines.add(Component.translatable("gui.ad_astra_dyson.turntable.panel.legacy_layer")
+                    .withStyle(style -> style.withColor(GuiRenderHelper.COLOR_BAD)));
+        }
+        if (rotateCost > 0) {
+            if (hasEnergy) {
+                lines.add(Component.translatable("gui.ad_astra_dyson.turntable.panel.rotate_cost",
+                                GuiRenderHelper.exact(rotateCost))
+                        .withStyle(style -> style.withColor(GuiRenderHelper.COLOR_DIM)));
+            } else {
+                lines.add(Component.translatable("gui.ad_astra_dyson.turntable.panel.no_energy",
+                                GuiRenderHelper.exact(rotateCost))
+                        .withStyle(style -> style.withColor(GuiRenderHelper.COLOR_WARN)));
+            }
+        }
+        return lines;
+    }
+
     /** Payload slot details: launch vehicle cargo / fuel on the pad, or the payload slot hint. */
     static List<Component> payloadSlotTooltip(MultiblockType.Kind kind, PackedData.View d, ItemStack slotItem) {
         List<Component> lines = new ArrayList<>();

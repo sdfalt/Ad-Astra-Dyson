@@ -13,6 +13,7 @@ import com.adastra.dyson.network.ModNetwork;
 import com.adastra.dyson.network.SetChannelPayload;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.world.DysonRingData;
+import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.SolarStation;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -327,9 +328,11 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             }
             case FUEL_TOWER -> g.drawString(font, Component.translatable("gui.ad_astra_dyson.fuel_tower.hint"),
                     x, y, GuiRenderHelper.COLOR_DIM, false);
-            case TURNTABLE -> g.drawString(font, Component.translatable("gui.ad_astra_dyson.turntable.line",
-                    Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX1)),
-                    Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX2))),
+            case TURNTABLE -> g.drawString(font, font.plainSubstrByWidth(
+                            Component.translatable("gui.ad_astra_dyson.turntable.line",
+                                    Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX1)),
+                                    Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX2)))
+                                    .getString(), width),
                     x, y, GuiRenderHelper.COLOR_DIM, false);
             default -> {
             }
@@ -366,6 +369,19 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
 
     /** Lines shown in the side information box next to the GUI. */
     private List<Component> infoPanelLines(PackedData.View d) {
+        if (kind == MultiblockType.Kind.TURNTABLE) {
+            int outputStatus = -1;
+            boolean legacyBelts = false;
+            if (minecraft != null && minecraft.level != null
+                    && minecraft.level.getBlockEntity(menu.pos()) instanceof ControllerBlockEntity be
+                    && be.type().kind == MultiblockType.Kind.TURNTABLE) {
+                outputStatus = PayloadRouting.outputSideStatus(minecraft.level, be);
+                legacyBelts = PayloadRouting.legacyBeltsOnControllerLayer(minecraft.level, be);
+            }
+            int rotateCost = ControllerBlockEntity.rotateCost(1);
+            boolean hasEnergy = d.get(GuiLayout.C_ENERGY) >= rotateCost;
+            return ControllerInfoContent.turntableInfoLines(d, outputStatus, legacyBelts, hasEnergy, rotateCost);
+        }
         return ControllerInfoContent.infoPanelLines(kind, d, menu.getSlot(0).getItem());
     }
 
@@ -376,7 +392,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
      */
     @Nullable
     public Rect2i infoPanelArea() {
-        if (!supportsChannel() || font == null) {
+        if ((!supportsChannel() && kind != MultiblockType.Kind.TURNTABLE) || font == null) {
             return null;
         }
         PackedData.View d = PackedData.view(menu.data());

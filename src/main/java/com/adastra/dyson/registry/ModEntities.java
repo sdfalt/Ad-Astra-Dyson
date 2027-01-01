@@ -3,6 +3,7 @@ package com.adastra.dyson.registry;
 import com.adastra.dyson.AdAstraDyson;
 import com.adastra.dyson.entity.PayloadModuleEntity;
 import com.adastra.dyson.entity.RocketCollisionEntity;
+import com.adastra.dyson.entity.TurntableCollisionEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -31,6 +32,15 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .updateInterval(20)
                     .build(AdAstraDyson.MOD_ID + ":rocket_collision"));
+
+    /** Invisible collision slab of the 7x7 maglev turntable disc. */
+    public static final DeferredHolder<EntityType<?>, EntityType<TurntableCollisionEntity>> TURNTABLE_COLLISION =
+            ENTITIES.register("turntable_collision", () -> EntityType.Builder
+                    .<TurntableCollisionEntity>of(TurntableCollisionEntity::new, MobCategory.MISC)
+                    .sized((float) (TurntableCollisionEntity.HALF * 2.0), (float) TurntableCollisionEntity.THICKNESS)
+                    .clientTrackingRange(10)
+                    .updateInterval(20)
+                    .build(AdAstraDyson.MOD_ID + ":turntable_collision"));
 
     private ModEntities() {
     }

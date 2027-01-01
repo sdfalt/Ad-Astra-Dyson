@@ -115,7 +115,7 @@
   "gui.ad_astra_dyson.tooltip.energy": "Energy: %s / %s FE",
   "gui.ad_astra_dyson.tooltip.fluid": "%s: %s / %s mB",
   "gui.ad_astra_dyson.tooltip.progress": "Progress: %s / %s t",
-  "gui.ad_astra_dyson.turntable.hint": "Sides are relative to the controller facing (the direction you faced when placing the controller; the disc extends in front of the controller): Front = in front of the controller / away from the controller, Back = behind the controller / the controller side, Left/Right = your left/right when standing behind the controller looking at the disc. A belt feeds the disc as long as it touches any cell of the disc edge with its arrows pointing into the disc (exact centre alignment is not required); the side it enters from becomes the input side. A payload rides to the disc centre, turns there only, then leaves through the configured output side (preferring the centre belt of that side, otherwise another belt along that edge). Without a usable belt on the output side the payload waits at the centre and a hint is shown; click Cycle output side to change it. Changing the output side costs FE per 90 degrees and stops without power. Note: the output side needs a belt whose arrows point AWAY from the disc - a belt pointing into the disc is an input only and can never carry payloads out (selecting such an output side warns you immediately). Placement: put the 7x7x1 base and controller one block below the belts (sunken one block) so the disc surface (one layer above the controller, y+1) is flush with the conveyor",
+  "gui.ad_astra_dyson.turntable.hint": "Click to cycle the input / output side (sides follow the controller facing; input belts point into the disc, output belts point away; see JEI and the side panel)",
   "gui.ad_astra_dyson.turntable.input_button": "Cycle input side",
   "gui.ad_astra_dyson.turntable.line": "Input %s -> Output %s",
   "gui.ad_astra_dyson.turntable.output_button": "Cycle output side",
@@ -375,7 +375,7 @@
   "gui.ad_astra_dyson.launch_pad.mode.payload": "Cargo",
   "gui.ad_astra_dyson.launch_pad.mode.fuel": "Fuel",
   "gui.ad_astra_dyson.launch_pad.mode.both": "Both",
-  "gui.ad_astra_dyson.launch_pad.mode.tooltip": "Click to cycle the launch condition: cargo full (1 frame or 6 solar sails) / fuel full (only the cargo fuel tank must be full; a partial payload also launches) / both full (payload and fuel must both be full)",
+  "gui.ad_astra_dyson.launch_pad.mode.tooltip": "Click to cycle the launch condition: cargo full / fuel full / both full (see side panel and JEI)",
   "gui.ad_astra_dyson.launch_pad.status.wait_payload_full": "Waiting for full cargo",
   "gui.ad_astra_dyson.launch_pad.status.wait_fuel_full": "Waiting for full fuel",
   "gui.ad_astra_dyson.launch_pad.status.wait_both_full": "Waiting for full cargo and fuel",
@@ -397,5 +397,12 @@
   "gui.ad_astra_dyson.station.queue_cargo": "Queued payload x%s",
   "gui.ad_astra_dyson.station.queue_fuel": "Queued fuel %s mB",
   "jade.ad_astra_dyson.controller.inbound_cargo": "Queued payload: x%s",
-  "jade.ad_astra_dyson.controller.inbound_fuel": "Queued fuel: %s mB"
+  "jade.ad_astra_dyson.controller.inbound_fuel": "Queued fuel: %s mB",
+  "entity.ad_astra_dyson.turntable_collision": "Maglev Turntable Disc",
+  "gui.ad_astra_dyson.turntable.panel.output_ready": "Output side: belt ready",
+  "gui.ad_astra_dyson.turntable.panel.output_inward": "Output side: belt points inward, cannot export",
+  "gui.ad_astra_dyson.turntable.panel.output_empty": "Output side: no belt",
+  "gui.ad_astra_dyson.turntable.panel.legacy_layer": "Belts are on the base layer: move the turntable down one block (or raise the belts to the disc layer)",
+  "gui.ad_astra_dyson.turntable.panel.rotate_cost": "Turning cost: %s FE / 90°",
+  "gui.ad_astra_dyson.turntable.panel.no_energy": "Not enough energy to turn (needs %s FE)"
 }

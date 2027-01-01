@@ -26,6 +26,7 @@ public final class ClientRenderers {
     public static void register(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.PAYLOAD_MODULE.get(), PayloadModuleRenderer::new);
         event.registerEntityRenderer(ModEntities.ROCKET_COLLISION.get(), RocketCollisionRenderer::new);
+        event.registerEntityRenderer(ModEntities.TURNTABLE_COLLISION.get(), TurntableCollisionRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CONTROLLER.get(), ControllerRenderer::new);
     }
 

@@ -112,6 +112,9 @@ public enum MultiblockType {
             Kind.LAUNCH_PAD),
 
     // 7 x 1 x 7 (W x H x D): flat 7x7x1 conveyor turntable, built-in FE port (no hatch needed).
+    // Build the base + controller one block BELOW the conveyor belts: the disc surface (and all
+    // belt routing cells) sit on the layer above the controller (PayloadRouting.TURNTABLE_RAIL_OFFSET),
+    // which puts the disc top flush with the belt surface instead of sticking up a full block.
     MAGLEV_TURNTABLE("maglev_turntable_core", 7, 7, 1,
             List.of("special_steel_frame", "hardened_glass"),
             List.of("electromagnetic_acceleration_rail", "cryo_infused_energy_pipe"),

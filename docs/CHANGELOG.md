@@ -485,3 +485,31 @@
   `Done (2.034s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,074,074 字节，sha256
   `60cd4779fa5e2ad2aa03365e66f4b4f13f560382d7c15bf52a819576e728e14b`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   转台下沉摆放后的实际观感与旧存档迁移待玩家客户端确认。
+
+### 转台收尾：侧边信息框、圆盘碰撞与高度、提示溢出（2027-01-01 13:34，用户确认上一轮 P1–P3 与转台齐平后）
+
+- **转台侧边信息框（P1-1/P1-3）**：`ControllerScreen.infoPanelArea()` 现在也覆盖磁悬浮转台（JEI 排除区域随之生效），
+  新增 `ControllerInfoContent.turntableInfoLines`，显示「输入 → 输出」「输出侧：传送带就绪 / 箭头朝内无法出料 / 没有传送带」
+  「转向耗能 x FE / 90° 或 能量不足，无法转向（需要 x FE）」；新增 `PayloadRouting.legacyBeltsOnControllerLayer`
+  检测旧摆放（底座与传送带同层）并在信息框中显示红色警告「传送带与底座同层：请把转台整体下移一格（或把传送带抬到圆盘层）」。
+  `PayloadRouting.outputSideStatus` / `railPointsInto` 参数由 `ServerLevel` 放宽为 `Level`，客户端界面可直接计算。
+- **圆盘高度与碰撞（P1-2）**：`DISC_OFFSET_Y` 1.10→1.0、`DISC_THICKNESS` 0.15→0.25（圆盘底面贴在底座顶面，顶面 1.25 = 轨道层带面 `1 + RAIL_TOP`）；
+  `nodeSurface` 的圆盘停靠高度改为 `轨道层 + RAIL_TOP`（与传送带完全相同，去掉原 +0.02 偏差）。
+  新增不可见碰撞实体 `entity/TurntableCollisionEntity`（`ad_astra_dyson:turntable_collision`，7×7×0.25，`HALF = 3.5`）
+  + `client/TurntableCollisionRenderer`，`ModEntities`/`ClientRenderers` 注册，`TurntableLogic` 每 5 tick 维护并去重，
+  实体自身校验成型状态/跟随中心/结构破坏立即移除；玩家可从传送带平滑走上圆盘并站在盘面上（与传送带同为 0.25 格高），不再脚穿盘面；
+  语言键 `entity.ad_astra_dyson.turntable_collision`（磁悬浮转台圆盘 / Maglev Turntable Disc）。
+- **按钮提示超出屏幕修复（用户反馈）**：`gui.ad_astra_dyson.turntable.hint` 从数百字长文缩短为一句操作说明
+  （完整规则在 JEI 信息页与转台侧边信息框）；`gui.ad_astra_dyson.launch_pad.mode.tooltip` 同步缩短（细节在侧边信息框与 JEI）；
+  主面板转台「输入 → 输出」行按 140 px 截断（完整内容见侧边信息框）。中英文各 406 键，`tools/gen_conveyor.py` 模板同步。
+- **P2 文档**：`tools/README.md` 补充转台几何常量（`RAIL_TOP`/`TURNTABLE_RAIL_OFFSET`/`DISC_OFFSET_Y`/`DISC_THICKNESS`）、
+  `TurntableCollisionEntity`/渲染器、`legacyBeltsOnControllerLayer` 与转台侧边信息框/JEI 排除说明；
+  `MultiblockType.MAGLEV_TURNTABLE` 注释补充「底座与控制器放在传送带下一格」；`PayloadRouting.isRailNode/isTurntable` 注释说明
+  转台节点是底座层控制器方块、索引/贴边在轨道层；核对 `gen_conveyor.py`/`gen_m1.py` 的 `ZH_UPDATES`/`EN_UPDATES`（各 70 项）与当前语言文件 0 处不一致；
+  README 转台章节、已知缺口更新（上一轮 P1–P3 与转台齐平记为已实机确认，列出本轮待确认项，自检 176→183）。
+- **自检**：`turntableAlignment` 扩展为 6 项（轨道层偏移、圆盘贴底座顶面、厚度等于传送带、顶面齐平、停靠高度一致、碰撞板尺寸），
+  新增转台碰撞实体名语言键检查，现 183 项通过。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 183/183）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.058s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,080,221 字节，sha256
+  `fc2574ef7aa887e4e5baeafc71509355786320ebf0b7edac4d797d3945c83c1d`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  转台侧边信息框、圆盘碰撞手感与缩短后的提示待玩家客户端确认。

@@ -115,7 +115,7 @@
   "gui.ad_astra_dyson.tooltip.energy": "能量：%s / %s FE",
   "gui.ad_astra_dyson.tooltip.fluid": "%s：%s / %s mB",
   "gui.ad_astra_dyson.tooltip.progress": "进度：%s / %s t",
-  "gui.ad_astra_dyson.turntable.hint": "方向以控制器朝向为基准（放置控制器时面朝的方向就是前方，圆盘向控制器前方延伸）：前 = 控制器正前方/远离控制器的一侧，后 = 控制器背后/控制器所在的一侧，左/右 = 站在控制器后方面向圆盘时的左/右。传送带只要紧贴圆盘任意一侧边缘、且带面箭头朝向圆盘，载荷就能从该侧驶入（不必严格对准正中），该侧自动记为输入侧；载荷驶到圆盘中心才转向，再从当前输出侧离开（优先输出侧正中一格的传送带，其次该侧边缘的其他传送带）。输出侧没有可用传送带时载荷会停在圆盘中心并提示，可点「切换输出侧」调整；切换输出方向每 90° 消耗 FE，断电停转。注意：输出侧必须是一条箭头背离圆盘的传送带——箭头朝向圆盘的传送带只能作为输入，无法当输出用（选中这种输出侧时会立刻提示）。摆放：7×7×1 底座与控制器应放在传送带下一格（下沉一格），圆盘盘面（控制器上方一层 y+1）就与传送带齐平",
+  "gui.ad_astra_dyson.turntable.hint": "点击切换输入/输出侧（方向以控制器朝向为基准；输入带箭头朝圆盘，输出带箭头背离圆盘，详见 JEI 与侧边信息框）",
   "gui.ad_astra_dyson.turntable.input_button": "切换输入侧",
   "gui.ad_astra_dyson.turntable.line": "输入 %s → 输出 %s",
   "gui.ad_astra_dyson.turntable.output_button": "切换输出侧",
@@ -375,7 +375,7 @@
   "gui.ad_astra_dyson.launch_pad.mode.payload": "满载负荷",
   "gui.ad_astra_dyson.launch_pad.mode.fuel": "满载燃料",
   "gui.ad_astra_dyson.launch_pad.mode.both": "负荷+燃料",
-  "gui.ad_astra_dyson.launch_pad.mode.tooltip": "点击切换发射条件：满载负荷（1 个框架或 6 个太阳帆）/ 满载燃料（只要求货运燃料罐装满，带部分载荷也会发射）/ 满载负荷+燃料（两者都满才发射）",
+  "gui.ad_astra_dyson.launch_pad.mode.tooltip": "点击切换发射条件：满载负荷 / 满载燃料 / 满载负荷+燃料（详见侧边信息框与 JEI）",
   "gui.ad_astra_dyson.launch_pad.status.wait_payload_full": "等待满载负荷",
   "gui.ad_astra_dyson.launch_pad.status.wait_fuel_full": "等待满载燃料",
   "gui.ad_astra_dyson.launch_pad.status.wait_both_full": "等待满载负荷与燃料",
@@ -397,5 +397,12 @@
   "gui.ad_astra_dyson.station.queue_cargo": "待卸载荷 ×%s",
   "gui.ad_astra_dyson.station.queue_fuel": "待卸燃料 %s mB",
   "jade.ad_astra_dyson.controller.inbound_cargo": "待卸载荷：×%s",
-  "jade.ad_astra_dyson.controller.inbound_fuel": "待卸燃料：%s mB"
+  "jade.ad_astra_dyson.controller.inbound_fuel": "待卸燃料：%s mB",
+  "entity.ad_astra_dyson.turntable_collision": "磁悬浮转台圆盘",
+  "gui.ad_astra_dyson.turntable.panel.output_ready": "输出侧：传送带就绪",
+  "gui.ad_astra_dyson.turntable.panel.output_inward": "输出侧：传送带箭头朝内，无法出料",
+  "gui.ad_astra_dyson.turntable.panel.output_empty": "输出侧：没有传送带",
+  "gui.ad_astra_dyson.turntable.panel.legacy_layer": "传送带与底座同层：请把转台整体下移一格（或把传送带抬到圆盘层）",
+  "gui.ad_astra_dyson.turntable.panel.rotate_cost": "转向耗能：%s FE / 90°",
+  "gui.ad_astra_dyson.turntable.panel.no_energy": "能量不足，无法转向（需要 %s FE）"
 }

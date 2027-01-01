@@ -1,6 +1,7 @@
 package com.adastra.dyson;
 
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
+import com.adastra.dyson.entity.TurntableCollisionEntity;
 import com.adastra.dyson.compat.ProcessLayout;
 import com.adastra.dyson.menu.GuiLayout;
 import com.adastra.dyson.menu.PackedData;
@@ -321,12 +322,17 @@ public final class SelfTest {
 
     private static void turntableAlignment() {
         check("turntable rail layer is one above base", PayloadRouting.TURNTABLE_RAIL_OFFSET == 1);
+        check("turntable disc sits on base top", Math.abs(PayloadRouting.DISC_OFFSET_Y - 1.0) < 1e-9);
+        check("turntable disc is as thick as a belt", Math.abs(PayloadRouting.DISC_THICKNESS - PayloadRouting.RAIL_TOP) < 1e-9);
         check("turntable disc top flush with belt surface",
                 Math.abs(PayloadRouting.DISC_OFFSET_Y + PayloadRouting.DISC_THICKNESS
                         - (PayloadRouting.TURNTABLE_RAIL_OFFSET + PayloadRouting.RAIL_TOP)) < 1e-9);
-        double restOnDisc = PayloadRouting.DISC_OFFSET_Y + PayloadRouting.DISC_THICKNESS + 0.02;
+        double restOnDisc = PayloadRouting.DISC_OFFSET_Y + PayloadRouting.DISC_THICKNESS;
         double restOnBelt = PayloadRouting.TURNTABLE_RAIL_OFFSET + PayloadRouting.RAIL_TOP;
-        check("turntable payload rests level with belt payloads", Math.abs(restOnDisc - restOnBelt) <= 0.021);
+        check("turntable payload rests level with belt payloads", Math.abs(restOnDisc - restOnBelt) < 1e-9);
+        check("turntable collision slab matches disc",
+                Math.abs(TurntableCollisionEntity.THICKNESS - PayloadRouting.DISC_THICKNESS) < 1e-9
+                        && TurntableCollisionEntity.HALF == 3.5);
     }
 
     // ---- language files ----------------------------------------------------------------------
@@ -359,6 +365,8 @@ public final class SelfTest {
         for (String key : reasonKeys) {
             check("reason key present " + key, zh.has(key) && en.has(key));
         }
+        String collisionKey = "entity.ad_astra_dyson.turntable_collision";
+        check("turntable collision entity name present", zh.has(collisionKey) && en.has(collisionKey));
 
         // Every literal gui./jei. key referenced from the Java sources must exist in both files.
         Set<String> missingZh = new TreeSet<>();

@@ -49,12 +49,13 @@ public final class PayloadRouting {
      */
     public static final int TURNTABLE_RAIL_OFFSET = 1;
     /**
-     * Vertical offset of the bottom of the rotating disc above the controller/base layer. With the
-     * disc thickness below, the disc top lands exactly on the belt surface of the rail layer
+     * Vertical offset of the bottom of the rotating disc above the controller/base layer: the disc
+     * sits directly on top of the 7x7x1 base (base top = controller Y + 1) and is as thick as a
+     * belt, so its top lands exactly on the belt surface of the rail layer
      * ({@code TURNTABLE_RAIL_OFFSET + RAIL_TOP}).
      */
-    public static final double DISC_OFFSET_Y = 1.10;
-    public static final double DISC_THICKNESS = 0.15;
+    public static final double DISC_OFFSET_Y = 1.0;
+    public static final double DISC_THICKNESS = 0.25;
 
     /** World Y of the belt / disc travel layer of a turntable (one block above its controller). */
     public static int turntableRailY(ControllerBlockEntity turntable) {
@@ -68,6 +69,12 @@ public final class PayloadRouting {
     private PayloadRouting() {
     }
 
+    /**
+     * True when {@code pos} is a routing node: a conveyor belt block or the controller block of a
+     * turntable. Note the turntable's node is the controller block itself (on the base layer, one
+     * block BELOW the belt layer), while its 7x7 footprint / entry / exit cells are indexed on the
+     * rail layer ({@link #turntableRailY}); {@link #nodeSurface} maps the node to the disc surface.
+     */
     public static boolean isRailNode(Level level, BlockPos pos) {
         Block block = level.getBlockState(pos).getBlock();
         if (block instanceof HeavyRailBlock) {
@@ -76,6 +83,7 @@ public final class PayloadRouting {
         return block instanceof ControllerBlock controller && controller.type().kind == MultiblockType.Kind.TURNTABLE;
     }
 
+    /** True when the block at {@code pos} is a turntable controller (the turntable's routing node). */
     public static boolean isTurntable(Level level, BlockPos pos) {
         return level.getBlockState(pos).getBlock() instanceof ControllerBlock controller
                 && controller.type().kind == MultiblockType.Kind.TURNTABLE;
@@ -219,7 +227,7 @@ public final class PayloadRouting {
      * direction steps onto a disc footprint cell (or the controller itself). Belt-to-turntable
      * connections require this so a belt running parallel to the disc edge never feeds it.
      */
-    public static boolean railPointsInto(ServerLevel level, BlockPos rail, ControllerBlockEntity turntable) {
+    public static boolean railPointsInto(Level level, BlockPos rail, ControllerBlockEntity turntable) {
         var state = level.getBlockState(rail);
         if (!(state.getBlock() instanceof HeavyRailBlock) || !state.hasProperty(HeavyRailBlock.FACING)) {
             return false;
@@ -330,7 +338,7 @@ public final class PayloadRouting {
      * point into the disc (they are inputs, payloads cannot leave onto them), {@code 2} = no belt
      * touches that side at all.
      */
-    public static int outputSideStatus(ServerLevel level, ControllerBlockEntity turntable) {
+    public static int outputSideStatus(Level level, ControllerBlockEntity turntable) {
         boolean inward = false;
         for (BlockPos pos : exitRailPositions(turntable)) {
             if (pos.getY() != turntableRailY(turntable) || !isRailNode(level, pos)) {
@@ -343,6 +351,29 @@ public final class PayloadRouting {
             }
         }
         return inward ? 1 : 2;
+    }
+
+    /**
+     * True when a belt lies on the outer belt row of the turntable at the OLD placement layer (the
+     * controller/base layer, one block below the disc). Older saves built the 7x7x1 base level
+     * with the belts, which no longer connects to the sunken turntable; the controller GUI uses
+     * this to warn the player to move the turntable down one block (or raise the belts).
+     */
+    public static boolean legacyBeltsOnControllerLayer(Level level, ControllerBlockEntity turntable) {
+        int legacyY = turntable.getBlockPos().getY();
+        for (int side = 0; side < 4; side++) {
+            Direction dir = sideDirection(turntable, side);
+            Direction tangent = dir.getClockWise();
+            BlockPos front = turntable.turntableCenter().relative(dir, 4);
+            for (int t = -3; t <= 3; t++) {
+                BlockPos flat = front.relative(tangent, t);
+                BlockPos probe = new BlockPos(flat.getX(), legacyY, flat.getZ());
+                if (level.getBlockState(probe).getBlock() instanceof HeavyRailBlock) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -368,8 +399,10 @@ public final class PayloadRouting {
     public static Vec3 nodeSurface(Level level, BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof ControllerBlockEntity controller
                 && controller.type().kind == MultiblockType.Kind.TURNTABLE) {
+            // The turntable node is the controller block (base layer); its disc surface is on the
+            // rail layer above, at exactly the same height as the conveyor belt surface.
             BlockPos center = controller.turntableCenter();
-            return new Vec3(center.getX() + 0.5, pos.getY() + DISC_OFFSET_Y + DISC_THICKNESS + 0.02, center.getZ() + 0.5);
+            return new Vec3(center.getX() + 0.5, pos.getY() + TURNTABLE_RAIL_OFFSET + RAIL_TOP, center.getZ() + 0.5);
         }
         return new Vec3(pos.getX() + 0.5, pos.getY() + RAIL_TOP, pos.getZ() + 0.5);
     }

@@ -41,10 +41,23 @@
   `util/LaunchRules`（发射条件纯逻辑）、`util/ChannelRules`（频道空闲查找与成型/冲突时的自动分配 `assignOnFormation`）、
   `util/ReceiverFuelRules`（接收模块燃料罐剩余空间、卸货量、单次可送达量的纯逻辑）、
   `entity/RocketCollisionEntity` + `client/RocketCollisionRenderer`（发射台停放火箭的碰撞实体与空渲染器，需在 `ModEntities`/`ClientRenderers` 注册）、
+  `entity/TurntableCollisionEntity` + `client/TurntableCollisionRenderer`（转台 7×7×0.25 圆盘碰撞板与空渲染器，同样注册在 `ModEntities`/`ClientRenderers`，
+  由 `TurntableLogic` 每 5 tick 维护，实体名语言键 `entity.ad_astra_dyson.turntable_collision`）、
   `client/ControllerInfoPanel`（控制器界面旁的信息框，宽 128 px、内边距/行高/换行宽度与摆放位置 `infoPanelX/Y` 定义在 `GuiLayout.INFO_PANEL_*`，
   窗口过窄时先放右侧、再放左侧、最后夹回屏幕内）、`client/ControllerInfoContent`（侧边信息框文字、载荷槽 tooltip、状态行完整提示）、
   `blockentity/ControllerGuiData`（控制器 `containerData()` 与按 kind 的 aux 数值）、
   `compat/jei/JeiCategories` + `compat/jei/JeiTransferHandlers`（JEI 配方分类与 + 按钮传输处理器，从 `AdAstraJeiPlugin` 拆出）。
+- **转台几何常量（改高度/碰撞时必须一起改）**：`PayloadRouting.RAIL_TOP = 0.25`（带面）、`TURNTABLE_RAIL_OFFSET = 1`
+  （7×7×1 底座与控制器放在传送带下一格，圆盘/轨道层 = 控制器 Y+1，`turntableRailY(turntable)`）、`DISC_OFFSET_Y = 1.0`、
+  `DISC_THICKNESS = 0.25`（圆盘底面贴在底座顶面、顶面 = `1.0 + 0.25 = 1.25` = 轨道层带面 `1 + 0.25`）；
+  `ControllerRenderer.DISC_Y` 直接取 `DISC_OFFSET_Y`；`TurntableCollisionEntity` 使用 `HALF = 3.5` 与同一厚度；
+  `ControllerBlockEntity.turntableCells()` 的 7×7 占位索引与 `PayloadRouting` 的 `sideRailPos/entrySide/rimSide/railPointsInto/
+  turntableBeside(Any)/outputSideStatus/turntableAhead/nextBeltStep/neighbours` 全部按 `turntableRailY` 计算。
+  旧摆放（底座与传送带同层）由 `PayloadRouting.legacyBeltsOnControllerLayer` 检测，并在转台侧边信息框显示红色警告；
+  转台节点仍是控制器方块本身（底座层），`nodeSurface` 映射到圆盘表面（轨道层 `+ RAIL_TOP`）。
+- **控制器侧边信息框**：`ControllerScreen.infoPanelArea()` 现在对发射台、空间站接收模块**和磁悬浮转台**都返回区域（转台行由
+  `ControllerInfoContent.turntableInfoLines` 生成：输入/输出侧、输出侧传送带状态、旧层警告、转向耗能与能量是否足够），
+  JEI 排除区域因此对转台界面同样生效。
 - **JEI 排除区域**：`AdAstraJeiPlugin.registerGuiHandlers` 为 `ControllerScreen` 注册 `IGuiContainerHandler#getGuiExtraAreas`，
   返回 `ControllerScreen.infoPanelArea()`（屏幕坐标 `Rect2i`，按侧边信息框换行后的高度计算），JEI 据此把物品列表让开；
   修改侧边信息框宽度/位置只需改 `GuiLayout.INFO_PANEL_*`，JEI 会跟着变。
