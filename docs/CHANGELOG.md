@@ -283,3 +283,11 @@
   `Done (2.165s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,053,575 字节，sha256
   `6789ae941b72b354b1de37b4347b503706a2a50617a6fcd069dbe7875854a785`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   碰撞手感与是否仍能穿过火箭待用户实机确认。
+
+### 修正：Jade 悬停火箭碰撞实体显示注册名（2027-01-01 08:20，实机反馈）
+
+- 用户反馈：玉（Jade）对着停放的运载火箭时，显示的是 `entity.ad_astra_dyson.rocket_collision` 注册名而不是名称。
+- 修正：中英文各新增实体名称键 `entity.ad_astra_dyson.rocket_collision` =「运载火箭」/「Launch Vehicle」（与 `payload_module` 一致，
+  `Entity.getDisplayName()` 默认读取该键）；语言键现各 366 个。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 含语言键一致性检查通过）；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar`
+  1,053,602 字节，sha256 `93d913a2b51b1de2faf1a7305884fa736f66dd06efdd787a3fae067d4152eff4`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。

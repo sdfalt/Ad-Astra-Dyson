@@ -363,5 +363,6 @@
   "gui.ad_astra_dyson.launch_pad.slot_hint": "运载火箭槽（也可右键控制器或物品输入仓装入）",
   "message.ad_astra_dyson.channel.set": "频道已设为 %s",
   "message.ad_astra_dyson.rocket.no_receiver_channel": "空间站没有频道 %s 的空间站接收模块",
-  "jade.ad_astra_dyson.controller.channel": "频道：%s"
+  "jade.ad_astra_dyson.controller.channel": "频道：%s",
+  "entity.ad_astra_dyson.rocket_collision": "运载火箭"
 }

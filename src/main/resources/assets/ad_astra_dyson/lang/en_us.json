@@ -363,5 +363,6 @@
   "gui.ad_astra_dyson.launch_pad.slot_hint": "Launch vehicle slot (or right-click / item input hatch)",
   "message.ad_astra_dyson.channel.set": "Channel set to %s",
   "message.ad_astra_dyson.rocket.no_receiver_channel": "No station receiving module on channel %s",
-  "jade.ad_astra_dyson.controller.channel": "Channel: %s"
+  "jade.ad_astra_dyson.controller.channel": "Channel: %s",
+  "entity.ad_astra_dyson.rocket_collision": "Launch Vehicle"
 }
