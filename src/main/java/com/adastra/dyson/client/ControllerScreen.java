@@ -249,8 +249,24 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                 int status = d.get(GuiLayout.C_AUX5);
                 int color = status == 1 ? GuiRenderHelper.COLOR_GOOD
                         : (status == 0 || status == 2 ? GuiRenderHelper.COLOR_DIM : GuiRenderHelper.COLOR_WARN);
-                g.drawString(font, launchPadStatusLine(status, d), x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
+                // Clipped to the left column so the rocket fuel readout on the right never overlaps.
+                g.drawString(font, font.plainSubstrByWidth(launchPadStatusLine(status, d).getString(),
+                                GuiLayout.CONTROLLER_LAUNCH_STATUS_WIDTH), x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
                         color, false);
+                // Rocket fuel readout while a vehicle is docked: own propellant + cargo fuel.
+                if (d.get(GuiLayout.C_AUX1) != 0) {
+                    int fuelX = GuiLayout.CONTROLLER_LAUNCH_FUEL_X;
+                    int cargoFuel = d.get(GuiLayout.C_AUX6);
+                    g.drawString(font, Component.translatable("gui.ad_astra_dyson.launch_pad.propellant_short",
+                                    GuiRenderHelper.shortNumber(d.get(GuiLayout.C_AUX2)),
+                                    GuiRenderHelper.shortNumber(Config.ROCKET_FUEL_CAPACITY.get())),
+                            fuelX, GuiLayout.CONTROLLER_LAUNCH_PROP_Y, GuiRenderHelper.COLOR_TEXT, false);
+                    g.drawString(font, Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_fuel_short",
+                                    GuiRenderHelper.shortNumber(cargoFuel),
+                                    GuiRenderHelper.shortNumber(Config.ROCKET_CARGO_FUEL_CAPACITY.get())),
+                            fuelX, GuiLayout.CONTROLLER_LAUNCH_CARGO_Y,
+                            cargoFuel > 0 ? GuiRenderHelper.COLOR_TEXT : GuiRenderHelper.COLOR_DIM, false);
+                }
             }
         } else if (kind == MultiblockType.Kind.LASER_RECEIVER || kind == MultiblockType.Kind.ADVANCED_LASER_RECEIVER) {
             int efficiency = d.get(GuiLayout.C_AUX1);
@@ -341,7 +357,8 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             case 3 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.wrong_dimension");
             case 4 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_station");
             case 5 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_fuel",
-                    GuiRenderHelper.exact(d.get(GuiLayout.C_AUX2)), GuiRenderHelper.exact(d.get(GuiLayout.C_AUX4)));
+                    GuiRenderHelper.shortNumber(d.get(GuiLayout.C_AUX2)),
+                    GuiRenderHelper.shortNumber(d.get(GuiLayout.C_AUX4)));
             case 6 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_receiver");
             case 7 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_receiver_channel",
                     d.get(GuiLayout.C_CHANNEL));
@@ -486,6 +503,17 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                 lines.add(Component.translatable("gui.ad_astra_dyson.structure_recipes.hint"));
             }
             GuiRenderHelper.tooltip(g, lines, mouseX, mouseY);
+            return;
+        }
+        if (kind == MultiblockType.Kind.LAUNCH_PAD && d.get(GuiLayout.C_AUX1) != 0
+                && GuiLayout.CONTROLLER_LAUNCH_FUEL_AREA.isInside(mx, my)) {
+            GuiRenderHelper.tooltip(g, List.of(
+                    Component.translatable("gui.ad_astra_dyson.launch_pad.propellant_line",
+                            GuiRenderHelper.exact(d.get(GuiLayout.C_AUX2)),
+                            GuiRenderHelper.exact(Config.ROCKET_FUEL_CAPACITY.get())),
+                    Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_fuel_line",
+                            GuiRenderHelper.exact(d.get(GuiLayout.C_AUX6)),
+                            GuiRenderHelper.exact(Config.ROCKET_CARGO_FUEL_CAPACITY.get()))), mouseX, mouseY);
             return;
         }
         if (kind == MultiblockType.Kind.FUEL_TOWER) {

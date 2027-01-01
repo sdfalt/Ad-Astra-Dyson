@@ -170,6 +170,13 @@ public final class GuiLayout {
     public static final Rect CONTROLLER_CHANNEL_BUTTON = new Rect(88, 59, 24, 12);
     /** Launch condition mode button of the launch pad screen (right of the channel row). */
     public static final Rect CONTROLLER_LAUNCH_MODE_BUTTON = new Rect(116, 59, 56, 12);
+    /** Rocket propellant / cargo fuel readout of the launch pad screen (right column above the channel row). */
+    public static final Rect CONTROLLER_LAUNCH_FUEL_AREA = new Rect(106, 40, 66, 19);
+    public static final int CONTROLLER_LAUNCH_FUEL_X = 108;
+    public static final int CONTROLLER_LAUNCH_PROP_Y = 41;
+    public static final int CONTROLLER_LAUNCH_CARGO_Y = 50;
+    /** Maximum width of the launch pad status line so it never overlaps the fuel readout. */
+    public static final int CONTROLLER_LAUNCH_STATUS_WIDTH = 78;
 
     private GuiLayout() {
     }

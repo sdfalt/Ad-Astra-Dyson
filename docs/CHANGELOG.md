@@ -361,3 +361,19 @@
   `Done (2.172s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,059,815 字节，sha256
   `961f0766fd2ef7b10f7cabf4c9fa47a2581b9b8195dad4bf7f41807816f799e3`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   界面按钮、等待状态、燃料条与频道冲突提示待玩家实机确认。
+
+### 补充：发射台界面显示运载火箭当前燃料（2027-01-01 09:11，实机反馈）
+
+- 用户反馈：发射台界面看不到运载火箭当前燃料（此前只在悬停右侧火箭槽的 tooltip 里）。
+- 修改：
+  - `ControllerScreen`：发射台停有火箭且未倒计时时，在右侧栏（频道行上方 y=41/50，x=108）常驻显示两行紧凑读数：
+    「推进剂 x/y」（`C_AUX2` / `rocketFuelCapacity`）与「货燃 x/y」（`C_AUX6` / `rocketCargoFuelCapacity`），用 `shortNumber`（如 `4k/4k`、`0/8k`），
+    有货运燃料亮色、为空暗色；悬停该区域（`GuiLayout.CONTROLLER_LAUNCH_FUEL_AREA`）显示精确 mB 的两行提示；原火箭槽 tooltip 保留。
+  - 状态行限制宽度 78 px（`plainSubstrByWidth`）避免与右侧读数重叠，并精简中英状态文案（如「未装载载荷」「仅主世界可发射」「等待频道 N」「等待两者满载」等），
+    状态 5 改用紧凑数字；英文状态同步缩短。
+  - 发射条件按钮中文「满载负荷+燃料」缩短为「负荷+燃料」，避免 56 px 按钮文字溢出（完整说明仍在按钮悬停提示里）。
+  - 中英各新增 4 键（`launch_pad.propellant_short`、`cargo_fuel_short`、`propellant_line` 等，现各 387 键）。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 143/143）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.030s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,060,240 字节，sha256
+  `707f00341eec2893cdb0eee3992f24a0fb43e29cacc46845a1c4c1080894f385`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  界面读数排版与按钮文字待用户实机确认。
