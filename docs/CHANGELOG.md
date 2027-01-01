@@ -584,3 +584,24 @@
   `Done (2.305s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,091,369 字节，sha256
   `56e66c16669565e5dcc78e65e9f84026b4bb006d2deb49ac118e416557d3365c`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   转台 Jade 新行与客户端输出侧状态、碰撞板破坏场景待玩家客户端确认。
+
+### EMI 兼容：侧边信息框排除区域与配方查看回退（2027-01-01 14:32，实机反馈）
+
+- 用户反馈：使用 EMI 时发射台侧边信息框被 EMI 物品列表盖住，要求按 JEI 同样的方式修复，并排查其他兼容性问题。
+- **EMI 排除区域**：`AdAstraEmiPlugin.register` 新增 `registry.addExclusionArea(ControllerScreen.class, ...)`，把
+  `ControllerScreen.infoPanelArea()` 转为 `dev.emi.emi.api.widget.Bounds` 交给 EMI（覆盖发射台、空间站接收模块、磁悬浮转台三个带侧边信息框的界面）；
+  EMI 据此把物品/配方面板让开，与 JEI 的 `getGuiExtraAreas` 共用同一块区域计算，改 `GuiLayout.INFO_PANEL_*` 两边一起变。
+- **其他兼容性排查与修复**：
+  - 进度条点击跳转原来只在 `ModList.isLoaded("jei")` 时调用 JEI；仅装 EMI 时点击无反应。新增 `compat/RecipeViewerCompat`
+    （`isAvailable` / `openStructureRecipes` / `openMachineRecipes`，先 JEI 后 EMI）与 `compat/emi/EmiCompat`，
+    `AdAstraEmiPlugin.openStructureRecipes/openMachineRecipes` 通过 `EmiApi.displayRecipeCategory` 打开对应分类；
+    `ControllerScreen` / `MachineScreen` 改用该兼容层，可选模组类仍只在各自 `isLoaded` 分支内加载。
+  - 进度条悬停提示 `gui.ad_astra_dyson.structure_recipes.hint` 由「在 JEI 中查看配方」改为通用「点击进度条查看配方」/「Click the progress bar to view recipes」，
+    且 JEI 或 EMI 任一安装即显示提示（原仅在 JEI 安装时显示）。
+  - 复核 EMI 配方处理器/拖拽处理器/信息页注册：`MachineFillHandler`、`HatchFillHandler`、`MachineDragDropHandler`、`HatchDragDropHandler`、
+    `EmiInfoRecipe`（信息页现含实时配置行）、`ProcessEmiRecipe` 与 `StructureEmiRecipe` 均无类加载或空指针问题；EMI 拖拽/填充按钮仍待实机确认。
+- **文档**：README JEI/EMI 集成段落补充双向排除区域、进度条跳转回退与通用提示；已知缺口更新 EMI 状态；`tools/README.md` 补充 EMI 排除区域与 `RecipeViewerCompat`。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 231/231）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.126s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,094,661 字节，sha256
+  `ed15dda5b73d454a358deafe45d53f555d0e9b833739cc3cd0ccaa99c8a77ef4`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  EMI 让位效果、仅 EMI 时的进度条跳转与拖拽/填充待玩家客户端确认。

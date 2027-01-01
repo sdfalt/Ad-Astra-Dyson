@@ -1,7 +1,7 @@
 package com.adastra.dyson.client;
 
 import com.adastra.dyson.AdAstraDyson;
-import com.adastra.dyson.compat.jei.JeiCompat;
+import com.adastra.dyson.compat.RecipeViewerCompat;
 import com.adastra.dyson.menu.GuiLayout;
 import com.adastra.dyson.menu.MachineMenu;
 import com.adastra.dyson.menu.PackedData;
@@ -10,7 +10,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.neoforged.fml.ModList;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -96,7 +95,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         if (progress.isInside(mx, my)) {
             List<Component> lines = new ArrayList<>(GuiRenderHelper.progressLines(
                     data.get(GuiLayout.M_PROGRESS), data.get(GuiLayout.M_MAX_PROGRESS)));
-            if (ModList.get().isLoaded("jei")) {
+            if (RecipeViewerCompat.isAvailable()) {
                 lines.add(Component.translatable("gui.ad_astra_dyson.structure_recipes.hint"));
             }
             GuiRenderHelper.tooltip(g, lines, mouseX, mouseY);
@@ -123,7 +122,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             if (mx >= progress.x() && mx < progress.x() + progress.w()
                     && my >= progress.y() - 2 && my < progress.y() + progress.h() + 2) {
                 // Jump straight to JEI's recipe screen for the recipes this machine makes.
-                if (ModList.get().isLoaded("jei") && JeiCompat.openMachineRecipes(menu.kind())) {
+                if (RecipeViewerCompat.openMachineRecipes(menu.kind())) {
                     return true;
                 }
             }

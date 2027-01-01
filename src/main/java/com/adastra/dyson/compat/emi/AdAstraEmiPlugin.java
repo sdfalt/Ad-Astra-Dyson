@@ -3,12 +3,14 @@ package com.adastra.dyson.compat.emi;
 import com.adastra.dyson.AdAstraDyson;
 import com.adastra.dyson.block.MachineBlock;
 import com.adastra.dyson.blockentity.HatchBlockEntity;
+import com.adastra.dyson.client.ControllerScreen;
 import com.adastra.dyson.client.HatchScreen;
 import com.adastra.dyson.client.MachineScreen;
 import com.adastra.dyson.compat.IntegrationContent;
 import com.adastra.dyson.compat.ProcessLayout;
 import com.adastra.dyson.menu.HatchMenu;
 import com.adastra.dyson.menu.MachineMenu;
+import com.adastra.dyson.multiblock.MultiblockType;
 import com.adastra.dyson.network.ModNetwork;
 import com.adastra.dyson.network.RecipeFillPayload;
 import com.adastra.dyson.recipe.CrushingRecipe;
@@ -20,6 +22,7 @@ import com.adastra.dyson.util.RecipeFill;
 import dev.emi.emi.api.EmiEntrypoint;
 import dev.emi.emi.api.EmiPlugin;
 import dev.emi.emi.api.EmiRegistry;
+import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.EmiDragDropHandler;
 import dev.emi.emi.api.recipe.BasicEmiRecipe;
 import dev.emi.emi.api.recipe.EmiInfoRecipe;
@@ -36,6 +39,7 @@ import dev.emi.emi.api.widget.Bounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -64,25 +68,25 @@ import org.jetbrains.annotations.Nullable;
  */
 @EmiEntrypoint
 public final class AdAstraEmiPlugin implements EmiPlugin {
-    private static final EmiRecipeCategory CRUSHING = new EmiRecipeCategory(
+    static final EmiRecipeCategory CRUSHING = new EmiRecipeCategory(
             AdAstraDyson.id("crushing"), EmiStack.of(ModRegistry.CRUSHER_HAMMER.get()));
-    private static final EmiRecipeCategory FRAME_CUTTER = category("frame_cutter", ModRegistry.FRAME_CUTTING_MACHINE.get());
-    private static final EmiRecipeCategory CRUSHER =
+    static final EmiRecipeCategory FRAME_CUTTER = category("frame_cutter", ModRegistry.FRAME_CUTTING_MACHINE.get());
+    static final EmiRecipeCategory CRUSHER =
             category("crusher", ModRegistry.CRUSHER.get());
-    private static final EmiRecipeCategory LAVA_FURNACE = category("lava_furnace", ModRegistry.LAVA_FURNACE.get());
-    private static final EmiRecipeCategory FLUID_TRANSPOSER = category("fluid_transposer", ModRegistry.FLUID_TRANSPOSER.get());
-    private static final EmiRecipeCategory ELECTROLYZER = category("electrolyzer", ModRegistry.ELECTROLYZER.get());
-    private static final EmiRecipeCategory FRAME_ASSEMBLER =
+    static final EmiRecipeCategory LAVA_FURNACE = category("lava_furnace", ModRegistry.LAVA_FURNACE.get());
+    static final EmiRecipeCategory FLUID_TRANSPOSER = category("fluid_transposer", ModRegistry.FLUID_TRANSPOSER.get());
+    static final EmiRecipeCategory ELECTROLYZER = category("electrolyzer", ModRegistry.ELECTROLYZER.get());
+    static final EmiRecipeCategory FRAME_ASSEMBLER =
             category("frame_assembler", ModRegistry.ORBITAL_FRAME_ASSEMBLER_CONTROLLER.get());
-    private static final EmiRecipeCategory SAIL_ASSEMBLER =
+    static final EmiRecipeCategory SAIL_ASSEMBLER =
             category("sail_assembler", ModRegistry.SOLAR_SAIL_ASSEMBLER_CONTROLLER.get());
-    private static final EmiRecipeCategory FUEL_TOWER =
+    static final EmiRecipeCategory FUEL_TOWER =
             category("fuel_tower", ModRegistry.ORBITAL_FUEL_SYNTHESIS_TOWER_CONTROLLER.get());
-    private static final EmiRecipeCategory ASSEMBLY_TABLE =
+    static final EmiRecipeCategory ASSEMBLY_TABLE =
             category("assembly_table", ModRegistry.ADVANCED_ENGINEER_ASSEMBLY_STATION_CONTROLLER.get());
-    private static final EmiRecipeCategory DECONSTRUCTOR =
+    static final EmiRecipeCategory DECONSTRUCTOR =
             category("deconstructor", ModRegistry.DYSON_MODULE_DECONSTRUCTOR_CONTROLLER.get());
-    private static final EmiRecipeCategory MULTIBLOCK_STRUCTURE =
+    static final EmiRecipeCategory MULTIBLOCK_STRUCTURE =
             category("multiblock_structure", ModRegistry.ORBITAL_FRAME_ASSEMBLER_CONTROLLER.get());
 
     private static EmiRecipeCategory category(String id, net.minecraft.world.level.ItemLike icon) {
@@ -167,6 +171,45 @@ public final class AdAstraEmiPlugin implements EmiPlugin {
         registry.addRecipeHandler(ModMenus.HATCH.get(), new HatchFillHandler());
         registry.addDragDropHandler(MachineScreen.class, new MachineDragDropHandler());
         registry.addDragDropHandler(HatchScreen.class, new HatchDragDropHandler());
+        // The launch pad / station receiver / turntable screens draw a side information box beside
+        // the panel; report it as an EMI exclusion area so EMI's ingredient panel moves aside
+        // instead of overlapping the box (same fix as the JEI getGuiExtraAreas handler).
+        registry.addExclusionArea(ControllerScreen.class, (screen, consumer) -> {
+            Rect2i area = screen.infoPanelArea();
+            if (area != null) {
+                consumer.accept(new Bounds(area.getX(), area.getY(), area.getWidth(), area.getHeight()));
+            }
+        });
+    }
+
+    /** Opens EMI's recipe category of the recipes a multiblock structure makes. */
+    static boolean openStructureRecipes(MultiblockType type) {
+        EmiRecipeCategory category = switch (type.kind) {
+            case FRAME_ASSEMBLER -> FRAME_ASSEMBLER;
+            case SAIL_ASSEMBLER -> SAIL_ASSEMBLER;
+            case FUEL_TOWER -> FUEL_TOWER;
+            case ASSEMBLY_TABLE -> ASSEMBLY_TABLE;
+            case DECONSTRUCTOR -> DECONSTRUCTOR;
+            default -> null;
+        };
+        if (category == null) {
+            return false;
+        }
+        EmiApi.displayRecipeCategory(category);
+        return true;
+    }
+
+    /** Opens EMI's recipe category of the recipes a single-block machine produces. */
+    static boolean openMachineRecipes(MachineBlock.Kind kind) {
+        EmiRecipeCategory category = switch (kind) {
+            case FRAME_CUTTER -> FRAME_CUTTER;
+            case LAVA_FURNACE -> LAVA_FURNACE;
+            case FLUID_TRANSPOSER -> FLUID_TRANSPOSER;
+            case ELECTROLYZER -> ELECTROLYZER;
+            case CRUSHER -> CRUSHER;
+        };
+        EmiApi.displayRecipeCategory(category);
+        return true;
     }
 
     @Nullable

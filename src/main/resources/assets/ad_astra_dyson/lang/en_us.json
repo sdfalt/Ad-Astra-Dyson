@@ -315,7 +315,7 @@
   "tooltip.ad_astra_dyson.rocket_usage": "Cargo and cargo fuel only (players cannot ride it); put it into a Launch Pad, then deliver payload modules to the back docking port (or item input hatch / right-click the controller / right-click a payload) to load the rocket; the pad also tops the vehicle's propellant up and loads cargo fuel from its tank; after loading, a 100-tick countdown launches to the station receiving module on the same channel; 1 frame module or 6 solar sail modules per launch, burning fuel per module, while cargo fuel arrives intact at the receiver's fluid output hatch",
   "jei.ad_astra_dyson.category.assembly_table": "Advanced Engineer Assembly Table",
   "jei.ad_astra_dyson.category.fuel_tower": "Orbital Fuel Synthesis Tower",
-  "gui.ad_astra_dyson.structure_recipes.hint": "Click the progress bar to view recipes in JEI",
+  "gui.ad_astra_dyson.structure_recipes.hint": "Click the progress bar to view recipes",
   "gui.ad_astra_dyson.tooltip.progress_idle": "Progress: idle",
   "gui.ad_astra_dyson.tooltip.progress_percent": "Progress: %s%% (%s / %s t)",
   "gui.ad_astra_dyson.tooltip.progress_eta": "Time left: %s s",

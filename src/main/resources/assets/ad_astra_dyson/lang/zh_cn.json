@@ -315,7 +315,7 @@
   "tooltip.ad_astra_dyson.rocket_usage": "只能运载载荷与货运燃料（玩家不能乘坐）；放入运载火箭发射台后，把载荷模块送到发射台背面轨道对接口（或物品输入仓 / 手持右键控制器 / 右键载荷）即可装入火箭，发射台还会用自带燃料罐为火箭补满推进剂并装入货运燃料；装载完成 100 tick 后自动发射到同频道的空间站接收模块；每次 1 个框架模块或 6 个太阳帆模块，按个消耗火箭燃料，货运燃料原样送达接收模块的流体输出仓",
   "jei.ad_astra_dyson.category.assembly_table": "高级工程师装配台",
   "jei.ad_astra_dyson.category.fuel_tower": "轨道燃料合成塔",
-  "gui.ad_astra_dyson.structure_recipes.hint": "点击进度条在 JEI 中查看配方",
+  "gui.ad_astra_dyson.structure_recipes.hint": "点击进度条查看配方",
   "gui.ad_astra_dyson.tooltip.progress_idle": "进度：待机",
   "gui.ad_astra_dyson.tooltip.progress_percent": "进度：%s%%（%s / %s t）",
   "gui.ad_astra_dyson.tooltip.progress_eta": "剩余时间：%s 秒",

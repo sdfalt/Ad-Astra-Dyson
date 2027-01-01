@@ -4,7 +4,7 @@ import com.adastra.dyson.AdAstraDyson;
 import com.adastra.dyson.Config;
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import com.adastra.dyson.compat.IntegrationContent;
-import com.adastra.dyson.compat.jei.JeiCompat;
+import com.adastra.dyson.compat.RecipeViewerCompat;
 import com.adastra.dyson.menu.ControllerMenu;
 import com.adastra.dyson.menu.GuiLayout;
 import com.adastra.dyson.menu.PackedData;
@@ -27,7 +27,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -453,7 +452,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             if (mx >= progress.x() && mx < progress.x() + progress.w()
                     && my >= progress.y() - 2 && my < progress.y() + progress.h() + 2) {
                 // Jump straight to JEI's recipe screen for this structure's recipes.
-                if (ModList.get().isLoaded("jei") && JeiCompat.openStructureRecipes(menu.type())) {
+                if (RecipeViewerCompat.openStructureRecipes(menu.type())) {
                     return true;
                 }
                 return false;
@@ -495,7 +494,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             }
             List<Component> lines = new ArrayList<>(GuiRenderHelper.progressLines(
                     d.get(GuiLayout.C_PROGRESS), d.get(GuiLayout.C_MAX_PROGRESS)));
-            if (!IntegrationContent.structureProcesses(menu.type()).isEmpty() && ModList.get().isLoaded("jei")) {
+            if (!IntegrationContent.structureProcesses(menu.type()).isEmpty() && RecipeViewerCompat.isAvailable()) {
                 lines.add(Component.translatable("gui.ad_astra_dyson.structure_recipes.hint"));
             }
             GuiRenderHelper.tooltip(g, lines, mouseX, mouseY);

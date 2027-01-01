@@ -73,6 +73,11 @@
 - **JEI 排除区域**：`AdAstraJeiPlugin.registerGuiHandlers` 为 `ControllerScreen` 注册 `IGuiContainerHandler#getGuiExtraAreas`，
   返回 `ControllerScreen.infoPanelArea()`（屏幕坐标 `Rect2i`，按侧边信息框换行后的高度计算），JEI 据此把物品列表让开；
   修改侧边信息框宽度/位置只需改 `GuiLayout.INFO_PANEL_*`，JEI 会跟着变。
+- **EMI 排除区域与配方查看兼容**：`AdAstraEmiPlugin.register` 用 `EmiRegistry#addExclusionArea(ControllerScreen.class, ...)` 把同一块
+  `infoPanelArea()` 以 `dev.emi.emi.api.widget.Bounds` 报给 EMI；`compat/RecipeViewerCompat` 统一 `isAvailable()` /
+  `openStructureRecipes(type)` / `openMachineRecipes(kind)`（先 JEI 后 EMI，EMI 侧由 `compat/emi/EmiCompat` 调用
+  `AdAstraEmiPlugin.openStructureRecipes/openMachineRecipes` → `EmiApi.displayRecipeCategory`）；每个可选模组的类只在
+  `ModList.isLoaded(...)` 分支里被加载，未安装时不链接。进度条提示文案 `gui.ad_astra_dyson.structure_recipes.hint` 已改为通用表述。
 - **控制器容器数据索引**：`GuiLayout.C_DATA_COUNT = 22`，在 `C_CHANNEL=17`、`C_LAUNCH_MODE=18` 之后新增
   `C_ANIM_TICKS=19`（发射台 `liftTicks` / 接收模块 `arrivalTicks`）、`C_INBOUND_CARGO=20`（待卸载荷数）、
   `C_INBOUND_FUEL=21`（待卸燃料 mB）；`ControllerGuiData` 与 `ControllerScreen` 必须同步。
