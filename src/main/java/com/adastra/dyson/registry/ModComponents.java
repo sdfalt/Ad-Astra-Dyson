@@ -30,6 +30,16 @@ public final class ModComponents {
                     .networkSynchronized(ByteBufCodecs.VAR_INT)
                     .build());
 
+    /**
+     * Rocket fuel (mB) carried as cargo by a launch vehicle: shipped to the space station receiver
+     * and kept apart from {@link #ROCKET_FUEL} (the vehicle's own propellant spent on launching).
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> ROCKET_CARGO_FUEL =
+            COMPONENTS.register("rocket_cargo_fuel", () -> DataComponentType.<Integer>builder()
+                    .persistent(Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
+                    .build());
+
     private ModComponents() {
     }
 

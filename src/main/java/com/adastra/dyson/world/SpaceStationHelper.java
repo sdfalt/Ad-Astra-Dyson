@@ -32,7 +32,9 @@ public final class SpaceStationHelper {
         NO_FUEL,
         NO_RECEIVER,
         /** Receiving modules exist, but none is set to the launch pad's channel. */
-        NO_RECEIVER_CHANNEL
+        NO_RECEIVER_CHANNEL,
+        /** The matching receiving module's cargo-fuel tank (plus queued fuel) is full. */
+        RECEIVER_FUEL_FULL
     }
 
     private SpaceStationHelper() {
@@ -56,7 +58,8 @@ public final class SpaceStationHelper {
      */
     public static LaunchResult check(ServerLevel level, ItemStack rocket, int channel) {
         int code = rocket.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
-        if (code == 0) {
+        int cargoFuel = rocket.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0);
+        if (code == 0 && cargoFuel <= 0) {
             return LaunchResult.NO_CARGO;
         }
         if (level.dimension() != Level.OVERWORLD) {
@@ -71,9 +74,13 @@ public final class SpaceStationHelper {
         if (fuel < cost) {
             return LaunchResult.NO_FUEL;
         }
-        if (ControllerBlockEntity.findStationReceiver(station, channel) == null) {
+        ControllerBlockEntity receiver = ControllerBlockEntity.findStationReceiver(station, channel);
+        if (receiver == null) {
             return ControllerBlockEntity.hasStationReceiver(station)
                     ? LaunchResult.NO_RECEIVER_CHANNEL : LaunchResult.NO_RECEIVER;
+        }
+        if (cargoFuel > 0 && receiver.fuelSpace() <= 0) {
+            return LaunchResult.RECEIVER_FUEL_FULL;
         }
         return LaunchResult.OK;
     }
@@ -85,6 +92,7 @@ public final class SpaceStationHelper {
      */
     public static LaunchResult launch(ServerLevel level, ItemStack rocket, int channel) {
         int code = rocket.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
+        int cargoFuel = rocket.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0);
         LaunchResult result = check(level, rocket, channel);
         if (result != LaunchResult.OK) {
             return result;
@@ -95,12 +103,22 @@ public final class SpaceStationHelper {
             return LaunchResult.NO_RECEIVER;
         }
         int cost = cargoFuelCost(code);
-        int payloadType = code > 0 ? PayloadModules.FRAME : PayloadModules.SAIL;
-        int count = Math.abs(code);
-        receiver.enqueueRocketCargo(payloadType, count);
+        if (code != 0) {
+            int payloadType = code > 0 ? PayloadModules.FRAME : PayloadModules.SAIL;
+            receiver.enqueueRocketCargo(payloadType, Math.abs(code));
+            rocket.set(ModComponents.ROCKET_CARGO.get(), 0);
+        }
+        if (cargoFuel > 0) {
+            // Deliver what fits into the receiver's cargo-fuel tank; any excess stays in the vehicle
+            // and is flown again on a later launch.
+            int delivered = Math.min(cargoFuel, receiver.fuelSpace());
+            if (delivered > 0) {
+                receiver.enqueueRocketFuel(delivered);
+                rocket.set(ModComponents.ROCKET_CARGO_FUEL.get(), cargoFuel - delivered);
+            }
+        }
         int fuel = rocket.getOrDefault(ModComponents.ROCKET_FUEL.get(), 0);
         rocket.set(ModComponents.ROCKET_FUEL.get(), Math.max(0, fuel - cost));
-        rocket.set(ModComponents.ROCKET_CARGO.get(), 0);
         return LaunchResult.OK;
     }
 
@@ -118,17 +136,28 @@ public final class SpaceStationHelper {
             case NO_RECEIVER -> Component.translatable("message.ad_astra_dyson.rocket.no_receiver");
             case NO_RECEIVER_CHANNEL -> Component.translatable(
                     "message.ad_astra_dyson.rocket.no_receiver_channel", channel);
+            case RECEIVER_FUEL_FULL -> Component.translatable(
+                    "message.ad_astra_dyson.rocket.receiver_fuel_full");
             case OK -> Component.empty();
         };
     }
 
-    /** Success message for a completed launch; pass the cargo code captured before the launch. */
-    public static Component launchedMessage(int cargoCode, int channel) {
+    /**
+     * Success message for a completed launch; pass the cargo code and cargo fuel captured before
+     * the launch.
+     */
+    public static Component launchedMessage(int cargoCode, int cargoFuel, int channel) {
+        if (cargoCode == 0) {
+            return Component.translatable("message.ad_astra_dyson.rocket.launched_fuel", cargoFuel, channel);
+        }
         int payloadType = cargoCode > 0 ? PayloadModules.FRAME : PayloadModules.SAIL;
         int count = Math.abs(cargoCode);
-        return Component.translatable("message.ad_astra_dyson.rocket.launched",
-                Component.translatable(payloadType == PayloadModules.FRAME
-                        ? "item.ad_astra_dyson.orbital_frame_module" : "item.ad_astra_dyson.solar_sail_module"), count,
-                channel);
+        Component payload = Component.translatable(payloadType == PayloadModules.FRAME
+                ? "item.ad_astra_dyson.orbital_frame_module" : "item.ad_astra_dyson.solar_sail_module");
+        if (cargoFuel > 0) {
+            return Component.translatable("message.ad_astra_dyson.rocket.launched_both", payload, count,
+                    cargoFuel, channel);
+        }
+        return Component.translatable("message.ad_astra_dyson.rocket.launched", payload, count, channel);
     }
 }

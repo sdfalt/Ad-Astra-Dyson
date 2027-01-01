@@ -78,8 +78,9 @@ public enum MultiblockType {
             List.of("rocket_docking_pad", "cargo_transfer_arm", "fuel_quick_docking_valve", "cryo_infused_energy_pipe"),
             Map.of("rocket_docking_pad", 25, "cargo_transfer_arm", 2, "fuel_quick_docking_valve", 1,
                     "orbital_docking_port_module", 9),
-            // The receiving module outputs modules only through the orbital port, so no item output hatch.
-            List.of(HatchKind.ITEM_INPUT, HatchKind.ENERGY_INPUT,
+            // The receiving module outputs modules only through the orbital port, so no item output
+            // hatch; its fluid output hatch drains cargo fuel delivered by launch vehicles.
+            List.of(HatchKind.ITEM_INPUT, HatchKind.ENERGY_INPUT, HatchKind.FLUID_OUTPUT,
                     HatchKind.ORBITAL_DOCKING_PORT),
             Kind.STATION_RECEIVER),
 

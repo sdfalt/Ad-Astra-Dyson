@@ -321,6 +321,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             case 6 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_receiver");
             case 7 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_receiver_channel",
                     d.get(GuiLayout.C_CHANNEL));
+            case 8 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.receiver_fuel_full");
             default -> Component.translatable("gui.ad_astra_dyson.line.idle");
         };
     }
@@ -368,8 +369,14 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                         cargoText, GuiRenderHelper.exact(d.get(GuiLayout.C_AUX2)),
                         GuiRenderHelper.exact(Config.ROCKET_FUEL_CAPACITY.get())));
             }
+            lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_fuel_line",
+                    GuiRenderHelper.exact(d.get(GuiLayout.C_AUX6)),
+                    GuiRenderHelper.exact(Config.ROCKET_CARGO_FUEL_CAPACITY.get())));
             lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.slot_hint"));
         } else if (kind == MultiblockType.Kind.STATION_RECEIVER) {
+            lines.add(Component.translatable("gui.ad_astra_dyson.station.fuel_line",
+                    GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3)),
+                    GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3_CAP))));
             lines.add(Component.translatable("gui.ad_astra_dyson.payload.hint"));
         }
         return lines;

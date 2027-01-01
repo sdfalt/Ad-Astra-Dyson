@@ -214,6 +214,7 @@ public final class MultiblockBlueprint {
             case SPACE_STATION_RECEIVER -> {
                 addPorts(slots, 9, type.depth);
                 slots.add(new FixedSlot(-1, 0, 0, HatchKind.ITEM_INPUT.blockId));
+                slots.add(new FixedSlot(1, 0, 0, HatchKind.FLUID_OUTPUT.blockId));
                 slots.add(new FixedSlot(0, 1, 0, HatchKind.ENERGY_INPUT.blockId));
             }
             case ORBITAL_FUEL_SYNTHESIS_TOWER -> {

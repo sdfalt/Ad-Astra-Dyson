@@ -2,6 +2,8 @@ package com.adastra.dyson.blockentity;
 
 import com.adastra.dyson.block.HeavyRailBlock;
 import com.adastra.dyson.multiblock.HatchKind;
+import com.adastra.dyson.registry.ModFluids;
+import com.adastra.dyson.util.MachineUtil;
 import com.adastra.dyson.util.PayloadHolder;
 import com.adastra.dyson.world.PayloadRouting;
 import net.minecraft.core.BlockPos;
@@ -11,12 +13,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 /**
  * Space station receiving module: a cargo rocket descends from the sky onto the module, unloads
- * the payload modules (queued by the cargo launch), then returns to the sky. The modules leave as
- * physical entities through the orbital docking ports (or a directly adjacent belt node).
+ * the payload modules and the cargo fuel (queued by the cargo launch), then returns to the sky.
+ * Modules leave as physical entities through the orbital docking ports (or a directly adjacent
+ * belt node); cargo fuel is collected in the module's fuel tank and pushed out through its fluid
+ * output hatch / neighbouring fluid handlers, so it can feed the launch matrix on the station.
  */
 final class StationReceiverLogic implements ControllerLogic {
     @Override
@@ -36,6 +43,18 @@ final class StationReceiverLogic implements ControllerLogic {
         boolean cargoReady = controller.arrivalTicks <= 0
                 || ControllerBlockEntity.ARRIVAL_ANIMATION_TICKS - controller.arrivalTicks
                 >= ControllerBlockEntity.ARRIVAL_DESCENT_TICKS;
+        if (cargoReady && controller.inboundFuel > 0 && controller.fuelTank != null) {
+            int space = controller.fuelTank.getSpace();
+            if (space > 0) {
+                int transfer = Math.min(controller.inboundFuel, space);
+                controller.fuelTank.fill(new FluidStack(ModFluids.ROCKET_FUEL.source(), transfer),
+                        IFluidHandler.FluidAction.EXECUTE);
+                controller.inboundFuel -= transfer;
+                controller.setChanged();
+            }
+        }
+        // Push collected cargo fuel out through the fluid output hatch (and any adjacent fluid handlers).
+        pushFuel(controller, level);
         if (cargoReady && controller.payload.getStackInSlot(0).isEmpty() && !controller.inboundCargo.isEmpty()) {
             controller.payload.setStackInSlot(0, controller.inboundCargo.poll());
             controller.setChanged();
@@ -77,6 +96,32 @@ final class StationReceiverLogic implements ControllerLogic {
                     break;
                 }
             }
+        }
+    }
+
+    /** Pushes cargo fuel from the module's tank to its fluid output hatches and neighbours. */
+    private static void pushFuel(ControllerBlockEntity controller, ServerLevel level) {
+        FluidTank fuelTank = controller.fuelTank;
+        if (fuelTank == null || fuelTank.getFluidAmount() <= 0) {
+            return;
+        }
+        int before = fuelTank.getFluidAmount();
+        FluidStack push = fuelTank.getFluid().copy();
+        for (HatchBlockEntity hatch : controller.hatchesOf(HatchKind.FLUID_OUTPUT)) {
+            if (push.isEmpty()) {
+                break;
+            }
+            int accepted = hatch.tank().fill(push, IFluidHandler.FluidAction.EXECUTE);
+            push.shrink(accepted);
+        }
+        if (!push.isEmpty()) {
+            FluidStack left = MachineUtil.pushFluidToNeighbors(level, controller.getBlockPos(), push);
+            push.shrink(push.getAmount() - left.getAmount());
+        }
+        int moved = before - push.getAmount();
+        if (moved > 0) {
+            fuelTank.drain(moved, IFluidHandler.FluidAction.EXECUTE);
+            controller.setChanged();
         }
     }
 

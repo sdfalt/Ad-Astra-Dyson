@@ -24,11 +24,13 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 
 /**
  * Launch pad: loads and launches the docked launch vehicle. It pulls rocket fuel from the fluid
- * input hatch into its own tank and tops up the docked vehicle, accepts a vehicle from the item
- * input hatch (or a right-click / the GUI slot), loads payload modules delivered by the conveyor
- * through the back 3x3 orbital docking port (or module items from the item input hatch / a
- * right-click) straight into the vehicle, and once the vehicle carries cargo with enough fuel it
- * counts down and delivers the cargo to the space station receiving module on the pad's channel.
+ * input hatch into its own tank, tops up the docked vehicle's propellant tank and fills its cargo
+ * fuel tank (extra fuel shipped to the space station), accepts a vehicle from the item input hatch
+ * (or a right-click / the GUI slot), loads payload modules delivered by the conveyor through the
+ * back 3x3 orbital docking port (or module items from the item input hatch / a right-click)
+ * straight into the vehicle, and once the vehicle carries cargo (modules and/or cargo fuel) with
+ * enough propellant it counts down and delivers the cargo to the station receiving module on the
+ * pad's channel.
  */
 final class LaunchPadLogic implements ControllerLogic {
     /** FE consumed by the launch pad per launch. */
@@ -134,9 +136,13 @@ final class LaunchPadLogic implements ControllerLogic {
                 }
             }
         }
-        // 3. refuel the docked launch vehicle from the pad tank.
+        // 3. refuel the docked launch vehicle from the pad tank: first its own propellant tank up to
+        // capacity, then its cargo fuel tank (fuel shipped to the space station, separate from the
+        // propellant spent on launching).
         ItemStack stack = controller.rocket.getStackInSlot(0);
-        if (!stack.isEmpty() && fuelTank != null && fuelTank.getFluidAmount() > 0) {
+        // While the vehicle is away on its lift-off / return flight it is not at the pad, so it is
+        // only refuelled once it has landed back (liftTicks == 0).
+        if (!stack.isEmpty() && fuelTank != null && fuelTank.getFluidAmount() > 0 && controller.liftTicks == 0) {
             int capacity = Config.ROCKET_FUEL_CAPACITY.get();
             int fuel = stack.getOrDefault(ModComponents.ROCKET_FUEL.get(), 0);
             if (fuel < capacity) {
@@ -147,10 +153,22 @@ final class LaunchPadLogic implements ControllerLogic {
                     controller.rocket.setStackInSlot(0, stack);
                 }
             }
+            int cargoCapacity = Config.ROCKET_CARGO_FUEL_CAPACITY.get();
+            int cargoFuel = stack.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0);
+            if (cargoFuel < cargoCapacity && fuelTank.getFluidAmount() > 0) {
+                int transfer = Math.min(cargoCapacity - cargoFuel, fuelTank.getFluidAmount());
+                if (transfer > 0) {
+                    fuelTank.drain(transfer, IFluidHandler.FluidAction.EXECUTE);
+                    stack.set(ModComponents.ROCKET_CARGO_FUEL.get(), cargoFuel + transfer);
+                    controller.rocket.setStackInSlot(0, stack);
+                }
+            }
         }
         // 4. countdown: abort if the vehicle or its cargo disappears, otherwise launch at the end.
         if (controller.progress > 0) {
-            if (stack.isEmpty() || stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0) == 0) {
+            if (stack.isEmpty()
+                    || (stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0) == 0
+                    && stack.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0) <= 0)) {
                 controller.progress = 0;
                 controller.maxProgress = 1;
                 controller.setChanged();
@@ -167,13 +185,16 @@ final class LaunchPadLogic implements ControllerLogic {
             if (controller.energy.getEnergyStored() >= LAUNCH_COST
                     && SpaceStationHelper.check(level, stack, controller.channel()) == SpaceStationHelper.LaunchResult.OK) {
                 int cargoCode = stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
+                int cargoFuel = stack.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0);
                 if (SpaceStationHelper.launch(level, stack, controller.channel()) == SpaceStationHelper.LaunchResult.OK) {
+                    int deliveredFuel = cargoFuel - stack.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0);
                     controller.energy.extractInternal(LAUNCH_COST, false);
                     controller.rocket.setStackInSlot(0, stack);
                     controller.liftTicks = ControllerBlockEntity.LIFT_ANIMATION_TICKS;
                     controller.syncToClient();
                     playLaunchEffects(controller, level);
-                    Component message = SpaceStationHelper.launchedMessage(cargoCode, controller.channel());
+                    Component message = SpaceStationHelper.launchedMessage(cargoCode, deliveredFuel,
+                            controller.channel());
                     for (ServerPlayer player : level.players()) {
                         if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 48.0 * 48.0) {
                             player.displayClientMessage(message, true);
@@ -302,7 +323,7 @@ final class LaunchPadLogic implements ControllerLogic {
     /**
      * Launch pad status shown in the GUI: 0 no vehicle, 1 ready, 2 no cargo, 3 wrong dimension,
      * 4 space station not loaded, 5 not enough fuel, 6 no station receiving module,
-     * 7 no receiving module on this pad's channel.
+     * 7 no receiving module on this pad's channel, 8 the receiver's cargo-fuel tank is full.
      */
     static int status(ServerLevel level, ItemStack stack, int channel) {
         if (stack.isEmpty()) {
@@ -316,6 +337,7 @@ final class LaunchPadLogic implements ControllerLogic {
             case NO_FUEL -> 5;
             case NO_RECEIVER -> 6;
             case NO_RECEIVER_CHANNEL -> 7;
+            case RECEIVER_FUEL_FULL -> 8;
         };
     }
 

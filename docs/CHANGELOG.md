@@ -291,3 +291,36 @@
   `Entity.getDisplayName()` 默认读取该键）；语言键现各 366 个。
 - **验证**：`./gradlew build --offline` 通过（`selfTest` 含语言键一致性检查通过）；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar`
   1,053,602 字节，sha256 `93d913a2b51b1de2faf1a7305884fa736f66dd06efdd787a3fae067d4152eff4`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+
+## 新功能：运载火箭携带货运燃料 + 接收模块流体输出（2027-01-01 08:26，实机需求）
+
+需求：发射矩阵在空间站部署模块要消耗火箭燃料，在空间站现产太麻烦；让运载火箭把主世界生产的燃料作为货物带到空间站，
+由空间站接收模块的流体输出口输出（运输的燃料，与火箭发射时消耗的自身推进剂分开）；并确保燃料合成塔在太阳空间站可用。
+
+- **货运燃料（与推进剂分开）**：
+  - 新增配置 `rocketCargoFuelCapacity`（默认 8000 mB，0 为关闭）与物品组件 `ad_astra_dyson:rocket_cargo_fuel`（`ModComponents.ROCKET_CARGO_FUEL`）。
+  - `LaunchPadLogic`：发射台燃料罐先把停放的火箭自身推进剂补满到 `rocketFuelCapacity`（4000 mB），剩余燃料再装入火箭货运燃料罐；
+    火箭飞行动画期间（`liftTicks > 0`）不再补油/装货，落地后恢复。
+  - `SpaceStationHelper`：`check` 允许“只有货运燃料、没有载荷模块”的发射（`NO_CARGO` 仅在两者皆空时返回），
+    新增 `RECEIVER_FUEL_FULL`（接收模块燃料罐 + 排队燃料已满时等待，界面状态 8「接收模块燃料已满」）；
+    `launch` 按载荷扣推进剂不变，货运燃料按接收模块剩余空间送达并扣减火箭上的数量（多余留在火箭上）；
+    成功提示按“仅燃料 / 载荷+燃料 / 仅载荷”分别显示（`rocket.launched_fuel` / `rocket.launched_both` / `rocket.launched`）。
+  - `RocketItem` 提示新增「货运燃料：x / 8000 mB」，`isFoil` 也把货运燃料计入；发射台载荷槽悬停提示新增货运燃料行（`C_AUX6`）。
+- **空间站接收模块**：
+  - 结构（`MultiblockType.SPACE_STATION_RECEIVER` + `MultiblockBlueprint`）新增必需接口仓 `FLUID_OUTPUT`，位置正面底部右（1,0,0），
+    与左侧物品输入仓对称；投影、JEI 结构端口说明同步更新（旧存档需补放该仓才会重新成型）。
+  - 控制器为接收模块创建 16000 mB 火箭燃料罐（`STATION_FUEL_CAPACITY`），新增 `inboundFuel` 排队（NBT `InboundFuel`）、`enqueueRocketFuel`、`fuelSpace()`；
+    `StationReceiverLogic` 在着陆（`cargoReady`）后把排队燃料卸入燃料罐，并每 tick 推入流体输出仓 / 相邻流体容器；
+    界面悬停右侧载荷槽显示「燃料 x / 16000 mB」（复用 `C_TANK3`/`C_TANK3_CAP`）。
+  - 只送燃料的发射同样触发接收模块的到达动画。
+- **燃料合成塔**：代码中不存在温度/维度限制（排查确认无任何温度判定）；JEI 信息页补充“无温度/维度限制，建在日冕合金甲板上即可正常生产”。
+  若实机仍看到温度相关提示，请提供截图以确认是否来自其他模组。
+- **文案**：中英各新增 7 键（`tooltip.ad_astra_dyson.rocket_cargo_fuel`、`gui.ad_astra_dyson.launch_pad.cargo_fuel_line`、
+  `gui.ad_astra_dyson.station.fuel_line`、`gui.ad_astra_dyson.launch_pad.status.receiver_fuel_full`、
+  `message.ad_astra_dyson.rocket.receiver_fuel_full`、`message.ad_astra_dyson.rocket.launched_fuel`、
+  `message.ad_astra_dyson.rocket.launched_both`，现各 373 键），并更新发射台 / 空间站接收模块 / 燃料合成塔 / 发射矩阵的 JEI 信息与火箭物品说明；
+  `tools/gen_conveyor.py` 模板中的接收模块端口文案同步更新。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 122/122）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.178s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,056,939 字节，sha256
+  `4359d7e955aa67c0d36e93c9f715f2cb77234973c91b6fc3489b43b536a72d41`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  实机需确认：发射台装填货运燃料与燃料-only 发射、接收模块补放流体输出仓后重新成型、燃料从输出仓流到发射矩阵。

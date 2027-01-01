@@ -106,6 +106,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     /** Inclusive range of the cargo channel shared by launch pads and station receivers. */
     public static final int CHANNEL_MIN = 0;
     public static final int CHANNEL_MAX = 1000;
+    /** Fuel tank size (mB) of the station receiver that collects cargo fuel shipped by launch vehicles. */
+    public static final int STATION_FUEL_CAPACITY = 16_000;
     private static final int LAUNCH_ENERGY = 2_000;
 
     private final MultiblockType type;
@@ -179,6 +181,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     final List<ItemStack> pendingOutputs = new ArrayList<>();
     /** Modules delivered by a cargo launch vehicle, waiting for the station receiver to emit them. */
     final ArrayDeque<ItemStack> inboundCargo = new ArrayDeque<>();
+    /** Cargo fuel (mB) delivered by a cargo launch vehicle, waiting to be unloaded into {@link #fuelTank}. */
+    int inboundFuel;
     FluidTank h2Tank;
     FluidTank o2Tank;
     FluidTank fuelTank;
@@ -230,10 +234,12 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                 }
             };
         }
-        // The fuel tower produces rocket fuel; the launch matrix and launch pad burn / dispense it.
+        // The fuel tower produces rocket fuel; the launch matrix and launch pad burn / dispense it;
+        // the station receiver collects cargo fuel shipped by launch vehicles and outputs it.
         if (type.kind == MultiblockType.Kind.FUEL_TOWER || type.kind == MultiblockType.Kind.LAUNCH_MATRIX
-                || type.kind == MultiblockType.Kind.LAUNCH_PAD) {
-            fuelTank = new FluidTank(8_000, f -> f.getFluid() == ModFluids.ROCKET_FUEL.source()) {
+                || type.kind == MultiblockType.Kind.LAUNCH_PAD || type.kind == MultiblockType.Kind.STATION_RECEIVER) {
+            int tankCapacity = type.kind == MultiblockType.Kind.STATION_RECEIVER ? STATION_FUEL_CAPACITY : 8_000;
+            fuelTank = new FluidTank(tankCapacity, f -> f.getFluid() == ModFluids.ROCKET_FUEL.source()) {
                 @Override
                 protected void onContentsChanged() {
                     setChanged();
@@ -523,6 +529,27 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
             }
         }
         return false;
+    }
+
+    /** Free cargo-fuel capacity of a station receiver (tank space minus fuel still queued for unloading). */
+    public int fuelSpace() {
+        if (fuelTank == null) {
+            return 0;
+        }
+        return Math.max(0, fuelTank.getCapacity() - fuelTank.getFluidAmount() - inboundFuel);
+    }
+
+    /** Queues cargo fuel (mB) delivered by a cargo launch vehicle; it unloads into the tank on touchdown. */
+    public void enqueueRocketFuel(int amount) {
+        if (amount <= 0 || type.kind != MultiblockType.Kind.STATION_RECEIVER) {
+            return;
+        }
+        inboundFuel += amount;
+        if (arrivalTicks <= 0) {
+            arrivalTicks = ARRIVAL_ANIMATION_TICKS;
+            syncToClient();
+        }
+        setChanged();
     }
 
     /** Queues payload modules delivered by a cargo launch vehicle; the station receiver emits them onto the belt. */
@@ -1107,6 +1134,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                 case 3 -> cargo;
                 case 4 -> cargo == 0 ? 0 : SpaceStationHelper.cargoFuelCost(cargo);
                 case 5 -> LaunchPadLogic.status(serverLevel, stack, channel);
+                case 6 -> stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0);
                 default -> 0;
             };
         }
@@ -1167,6 +1195,9 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
             }
             tag.put("InboundCargo", list);
         }
+        if (inboundFuel > 0) {
+            tag.putInt("InboundFuel", inboundFuel);
+        }
         if (h2Tank != null) {
             tag.put("H2", h2Tank.writeToNBT(registries, new CompoundTag()));
             tag.put("O2", o2Tank.writeToNBT(registries, new CompoundTag()));
@@ -1211,6 +1242,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                 pendingOutputs.add(ItemStack.parseOptional(registries, (CompoundTag) t));
             }
         }
+        inboundFuel = Math.max(0, tag.getInt("InboundFuel"));
         inboundCargo.clear();
         if (tag.contains("InboundCargo")) {
             ListTag list = tag.getList("InboundCargo", Tag.TAG_COMPOUND);
