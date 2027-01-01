@@ -358,6 +358,6 @@
   发射台必需流体输入仓、`GuiLayout` 数据索引、频道限幅）；`ControllerBlockEntity` 抽出 `pullFluidFromInputs` / `pushFluidToOutputs`
   供发射台、发射矩阵、燃料塔、接收模块共用；删除无调用者的 `SpaceStationHelper.failureMessage`。
 - **验证**：`./gradlew build --offline` 通过（`selfTest` 143/143）；带 4 前置的 `./gradlew runServer --offline` 冒烟
-  `Done (2.172s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,059,851 字节，sha256
-  `788f56502818777101fd0b9b8cdd7c19e7b436fef578ffc6dab2e24bfe0ffc57`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  `Done (2.172s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,059,815 字节，sha256
+  `961f0766fd2ef7b10f7cabf4c9fa47a2581b9b8195dad4bf7f41807816f799e3`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   界面按钮、等待状态、燃料条与频道冲突提示待玩家实机确认。
