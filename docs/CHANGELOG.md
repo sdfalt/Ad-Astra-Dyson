@@ -673,3 +673,20 @@
 - **验证**：`./gradlew build --offline` 通过（`selfTest` 236/236）；`./gradlew runGameTestServer --offline` 4/4 通过；
   带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.144s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar`
   1,117,805 字节，sha256 `0e25ad97752d736b56c587f9cbc8ab77ecb1c03951dfcccc152c90857393ec6c`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+
+### GameTests 扩展到 9 项与前置检查（2027-01-01 16:45）
+
+- **P1-1 GameTests 扩展**：新增 15×11×15 平台模板 `data/ad_astra_dyson/structure/gametest_large.nbt`，`DysonGameTests` 由 4 项扩到 9 项（全部通过）：
+  - `launchPadLoadsRocketAndFuel`：发射台按蓝图成型；能量 50,000 FE、燃料罐 8,000 mB 后装入运载火箭与框架模块，推进剂补满 4000 mB、剩余 4000 mB 进入货运燃料罐、罐清空；无空间站接收模块时 `C_MAX_PROGRESS == 1` 不开始倒计时；
+  - `stationReceiverUnloadsCargoAndReportsBackpressure`：空间站接收模块成型；入队 4000 mB 燃料与 2 个框架，80 tick 后首个模块进入载荷槽、第二个留在队列，燃料卸入燃料罐并推入正面底部右流体输出仓（合计 4000 mB），满罐加排队时 `fuelSpace() == 0`；
+  - `channelAutoAssignAndRebuild`：两个接收模块自动取得互不相同的空闲频道（同批其他测试的接收模块也计入占用），拆掉一个重建后重新取得当前最低空闲频道；
+  - `controllerNbtRoundTrip`：`saveWithId` → `BlockEntity.loadStatic` 往返保持成型状态、转台输入侧、内部 FE 与载荷槽（期间发现并规避了 `BlockEntity.loadStatic` 需要 `id`、`Config.get()` 装箱整数不能用 `==`、容器数据需经 `PackedData.view` 读取等测试细节）；
+  - `payloadInteractionsDismantleAndLoadRocket`：用 `makeMockPlayer` 右键拆解框架返还 32 特殊钢框架 + 6 凛冰固化能量管道；手持运载火箭装入 1 个框架后第二枚框架被拒绝并留在传送带上。
+- **P1-2 GameTest 前置自动检查**：`build.gradle` 新增 `checkGameTestPrerequisites` 任务并让 `runGameTestServer` 依赖它，
+  检查 `run/gametest/mods` 是否含 `adastra-`/`resourcefullib-`/`resourcefulconfig-`/`common-storage-lib-neoforge-` 四个前置及 `run/gametest/eula.txt`，缺失时给出明确报错。
+- **文档**：README 构建章节与自动化测试段更新为 9 项 GameTests 并逐项列出；长期缺口注明「其他语言欢迎玩家通过 issue 提交翻译/本地化建议」；
+  历史文档与 P2 按用户意见不做改动。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 236/236）；`./gradlew runGameTestServer --offline` 9/9 通过；
+  `./gradlew checkGameTestPrerequisites --offline` 通过；带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.091s)!`、0 ERROR；
+  新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,124,310 字节，sha256
+  `3bb035e94123db45ef90aca36cd9963a884f3bab6fad5da2452b5173d10f3861`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。

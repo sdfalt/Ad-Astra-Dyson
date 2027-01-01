@@ -100,6 +100,29 @@ allprojects {
     }
 }
 
+// GameTests need the 4 Ad Astra prerequisites and eula.txt in run/gametest; fail early with a clear hint.
+tasks.register('checkGameTestPrerequisites') {
+    group = 'verification'
+    description = 'Checks that run/gametest has the 4 Ad Astra prerequisites and eula.txt.'
+    doLast {
+        def gameDir = project.file('run/gametest')
+        def modsDir = new File(gameDir, 'mods')
+        def names = modsDir.isDirectory() ? (modsDir.listFiles()?.collect { it.name } ?: []) : []
+        def prefixes = ['adastra-', 'resourcefullib-', 'resourcefulconfig-', 'common-storage-lib-neoforge-']
+        def missing = prefixes.findAll { prefix -> names.every { name -> !name.startsWith(prefix) } }
+        if (!missing.isEmpty()) {
+            throw new GradleException("runGameTestServer needs Ad Astra prerequisites in run/gametest/mods; "
+                    + "missing jars starting with: ${missing}")
+        }
+        if (!new File(gameDir, 'eula.txt').isFile()) {
+            throw new GradleException("runGameTestServer needs run/gametest/eula.txt containing 'eula=true'")
+        }
+    }
+}
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    dependsOn tasks.named('checkGameTestPrerequisites')
+}
+
 // Dependency-free self tests: ./gradlew selfTest --offline (also part of check / build).
 tasks.register('selfTest', JavaExec) {
     group = 'verification'

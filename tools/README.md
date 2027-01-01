@@ -54,8 +54,9 @@
   `client/ControllerPanelRenderer`（控制器背景条/文字标签按 kind 渲染，从 `ControllerScreen` 拆出）、
   `compat/emi/EmiCategories` + `compat/emi/EmiHandlers`（EMI 配方页与拖拽/填充处理器，从 `AdAstraEmiPlugin` 拆出）、
   `entity/PayloadHints`（载荷卡住原因提示）、`entity/PayloadInteractions`（拆解/装车右键交互，从 `PayloadModuleEntity` 拆出）、
-  `gametest/DysonGameTests` + `data/ad_astra_dyson/structure/gametest_platform.nbt`（4 项世界级 GameTests 与 11×6×11 最小平台模板，
-  `./gradlew runGameTestServer --offline` 运行，需在 `run/gametest/mods` 放 4 个前置并放 `eula.txt`）、
+  `gametest/DysonGameTests` + `data/ad_astra_dyson/structure/gametest_platform.nbt` / `gametest_large.nbt`（9 项世界级 GameTests：
+  转台成型/高度/碰撞板/载荷过盘/旧层检测/恢复、发射台装车与燃料分配、接收模块卸货与回压、频道自动分配与重建、控制器 NBT 往返、载荷拆解与火箭装货；
+  模板 11×6×11 与 15×11×15，`./gradlew runGameTestServer --offline` 运行，`checkGameTestPrerequisites` 任务会先检查 `run/gametest/mods` 的 4 个前置与 `eula.txt`）、
   `world/PayloadRecovery.findRecoveryNode`（载荷失去轨道节点后的恢复搜索，从 `PayloadRouting` 拆出，纯 `Predicate<BlockPos>` 形式可自检，
   三参重载带路径阻挡检查：两端点包围盒外扩 1 格内做小范围 BFS，支持 L 形与多步绕行）、
   `PayloadRouting.routeEpoch()` / `routeEpoch(Level)`（全局与按维度拓扑纪元，转台侧边信息框据此在传送带/控制器变化时立即刷新）、

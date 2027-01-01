@@ -1,25 +1,39 @@
 package com.adastra.dyson.gametest;
 
 import com.adastra.dyson.AdAstraDyson;
+import com.adastra.dyson.Config;
+import com.adastra.dyson.block.ControllerBlock;
 import com.adastra.dyson.block.HeavyRailBlock;
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
+import com.adastra.dyson.blockentity.HatchBlockEntity;
 import com.adastra.dyson.entity.PayloadModuleEntity;
 import com.adastra.dyson.entity.TurntableCollisionEntity;
+import com.adastra.dyson.menu.PackedData;
 import com.adastra.dyson.multiblock.MultiblockBlueprint;
 import com.adastra.dyson.multiblock.MultiblockType;
+import com.adastra.dyson.registry.ModComponents;
+import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.registry.ModRegistry;
 import com.adastra.dyson.util.PayloadModules;
 import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.TurntableRouting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -46,11 +60,32 @@ public final class DysonGameTests {
     }
 
     private static void buildTurntable(GameTestHelper helper) {
+        buildStructure(helper, MultiblockType.MAGLEV_TURNTABLE, CONTROLLER);
+    }
+
+    private static void buildStructure(GameTestHelper helper, MultiblockType type, BlockPos relativeController) {
         // plan() is pure offset arithmetic: passing the relative controller cell yields relative positions.
         for (MultiblockBlueprint.PlannedBlock planned
-                : MultiblockBlueprint.plan(MultiblockType.MAGLEV_TURNTABLE, CONTROLLER, Direction.NORTH)) {
+                : MultiblockBlueprint.plan(type, relativeController, Direction.NORTH)) {
             helper.setBlock(planned.pos(), planned.state());
         }
+    }
+
+    private static ControllerBlockEntity formedController(GameTestHelper helper, BlockPos worldController,
+                                                          MultiblockType.Kind expectedKind) {
+        if (helper.getLevel().getBlockEntity(worldController) instanceof ControllerBlockEntity controller) {
+            if (controller.isFormed()) {
+                helper.assertTrue(controller.type().kind == expectedKind,
+                        "controller kind must be " + expectedKind + ", got " + controller.type().kind);
+                return controller;
+            }
+            helper.fail("controller at " + worldController + " did not form: "
+                    + controller.status().toComponent().getString());
+            return null;
+        }
+        helper.fail("no controller block entity at " + worldController + ", block="
+                + helper.getLevel().getBlockState(worldController));
+        return null;
     }
 
     private static ControllerBlockEntity formedTurntable(GameTestHelper helper, BlockPos worldController) {
@@ -181,6 +216,192 @@ public final class DysonGameTests {
                                 + slabsAround(level, center).size());
                 helper.succeed();
             });
+        });
+    }
+
+    /** Launch pad blueprint forms, accepts a vehicle + frame payload, and tops up propellant + cargo fuel. */
+    @GameTest(template = "gametest_large", timeoutTicks = 200)
+    public void launchPadLoadsRocketAndFuel(GameTestHelper helper) {
+        BlockPos controllerRel = new BlockPos(7, 2, 11);
+        buildStructure(helper, MultiblockType.LAUNCH_PAD, controllerRel);
+        helper.runAfterDelay(25, () -> {
+            ServerLevel level = helper.getLevel();
+            BlockPos controllerPos = helper.absolutePos(controllerRel);
+            ControllerBlockEntity controller = formedController(helper, controllerPos, MultiblockType.Kind.LAUNCH_PAD);
+            controller.energy().receiveInternal(50_000, false);
+            FluidTank tank = controller.fuelTank();
+            helper.assertTrue(tank != null, "launch pad must have a fuel tank");
+            tank.fill(new FluidStack(ModFluids.ROCKET_FUEL.source(), 8_000), IFluidHandler.FluidAction.EXECUTE);
+            var handler = controller.getPayloadHandler();
+            helper.assertTrue(handler != null, "launch pad must expose its vehicle slot");
+            helper.assertTrue(handler.insertItem(0, new ItemStack(ModRegistry.LAUNCH_VEHICLE.get()), false).isEmpty(),
+                    "vehicle inserted into the pad slot");
+            ItemStack remainder = controller.acceptPayload(PayloadModules.stackFor(PayloadModules.FRAME));
+            helper.assertTrue(remainder.isEmpty(), "frame module accepted into the docked vehicle");
+            helper.runAfterDelay(5, () -> {
+                ItemStack docked = controller.launchPadRocket();
+                helper.assertTrue(!docked.isEmpty(), "vehicle should stay docked");
+                helper.assertTrue(docked.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0) == 1,
+                        "frame cargo should be loaded into the vehicle");
+                helper.assertTrue(docked.getOrDefault(ModComponents.ROCKET_FUEL.get(), 0).intValue() == Config.ROCKET_FUEL_CAPACITY.get().intValue(),
+                        "propellant should be topped up to capacity, got "
+                                + docked.getOrDefault(ModComponents.ROCKET_FUEL.get(), 0)
+                                + " cargo=" + docked.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0)
+                                + " cargoFuel=" + docked.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0)
+                                + " tank=" + (tank == null ? -1 : tank.getFluidAmount()));
+                helper.assertTrue(docked.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0) == 4_000,
+                        "remaining pad tank fuel should become cargo fuel (4000 mB)");
+                helper.assertTrue(PackedData.view(controller.containerData()).get(com.adastra.dyson.menu.GuiLayout.C_MAX_PROGRESS) == 1,
+                        "countdown must not start without a station receiver");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** Station receiver blueprint forms, unloads queued cargo fuel and payload, and reports full-tank backpressure. */
+    @GameTest(template = "gametest_large", timeoutTicks = 260)
+    public void stationReceiverUnloadsCargoAndReportsBackpressure(GameTestHelper helper) {
+        BlockPos controllerRel = new BlockPos(7, 2, 14);
+        buildStructure(helper, MultiblockType.SPACE_STATION_RECEIVER, controllerRel);
+        helper.runAfterDelay(25, () -> {
+            ServerLevel level = helper.getLevel();
+            BlockPos controllerPos = helper.absolutePos(controllerRel);
+            ControllerBlockEntity controller = formedController(helper, controllerPos,
+                    MultiblockType.Kind.STATION_RECEIVER);
+            helper.assertTrue(controller.fuelTank() != null, "receiver must have a fuel tank");
+            controller.enqueueRocketFuel(4_000);
+            controller.enqueueRocketCargo(PayloadModules.FRAME, 2);
+            helper.assertTrue(controller.inboundFuel() == 4_000, "fuel should be queued");
+            helper.assertTrue(controller.inboundCargoCount() == 2, "two modules should be queued");
+            helper.runAfterDelay(80, () -> {
+                ItemStack payload = controller.getPayload();
+                helper.assertTrue(!payload.isEmpty() && payload.is(ModRegistry.ORBITAL_FRAME_MODULE.get()),
+                        "first queued module should unload into the payload slot");
+                helper.assertTrue(controller.inboundCargoCount() == 1, "second module should still be queued");
+                HatchBlockEntity outputHatch = helper.getBlockEntity(new BlockPos(8, 2, 14));
+                int totalFuel = controller.fuelTank().getFluidAmount() + outputHatch.tank().getFluidAmount();
+                helper.assertTrue(totalFuel == 4_000,
+                        "cargo fuel should unload and push to the fluid output hatch, total=" + totalFuel);
+                int space = controller.fuelTank().getSpace();
+                if (space > 0) {
+                    controller.fuelTank().fill(new FluidStack(ModFluids.ROCKET_FUEL.source(), space),
+                            IFluidHandler.FluidAction.EXECUTE);
+                }
+                controller.enqueueRocketFuel(1_000);
+                helper.assertTrue(controller.fuelSpace() == 0,
+                        "a full tank with queued fuel must report zero free space");
+                helper.succeed();
+            });
+        });
+    }
+
+    /** Two receivers auto-assign distinct channels 0/1; a rebuilt receiver takes the lowest free channel. */
+    @GameTest(template = "gametest_large", timeoutTicks = 200)
+    public void channelAutoAssignAndRebuild(GameTestHelper helper) {
+        BlockPos relA = new BlockPos(3, 2, 8);
+        BlockPos relB = new BlockPos(11, 2, 8);
+        buildStructure(helper, MultiblockType.SPACE_STATION_RECEIVER, relA);
+        buildStructure(helper, MultiblockType.SPACE_STATION_RECEIVER, relB);
+        helper.runAfterDelay(25, () -> {
+            ControllerBlockEntity a = formedController(helper, helper.absolutePos(relA),
+                    MultiblockType.Kind.STATION_RECEIVER);
+            ControllerBlockEntity b = formedController(helper, helper.absolutePos(relB),
+                    MultiblockType.Kind.STATION_RECEIVER);
+            int ca = a.channel();
+            int cb = b.channel();
+            helper.assertTrue(ca != cb && ca >= 0 && cb >= 0,
+                    "channels should auto-assign to distinct free values, got " + ca + " and " + cb);
+            helper.setBlock(relA, Blocks.AIR.defaultBlockState());
+            helper.runAfterDelay(25, () -> {
+                helper.setBlock(relA, ModRegistry.SPACE_STATION_RECEIVING_MODULE_CONTROLLER.get().defaultBlockState()
+                        .setValue(ControllerBlock.FACING, Direction.NORTH));
+                helper.runAfterDelay(25, () -> {
+                    ControllerBlockEntity rebuilt = formedController(helper, helper.absolutePos(relA),
+                            MultiblockType.Kind.STATION_RECEIVER);
+                    // Other tests in the same batch may own receivers too: expect the lowest channel free
+                    // among all other formed receivers in this dimension.
+                    java.util.Set<Integer> used = new java.util.HashSet<>();
+                    used.add(cb);
+                    ServerLevel testLevel = helper.getLevel();
+                    for (ControllerBlockEntity other : com.adastra.dyson.world.ControllerIndex
+                            .of(testLevel).stationReceivers(testLevel.dimension())) {
+                        if (other != rebuilt && other.isFormed()) {
+                            used.add(other.channel());
+                        }
+                    }
+                    int expectedRebuild = 0;
+                    while (used.contains(expectedRebuild)) {
+                        expectedRebuild++;
+                    }
+                    helper.assertTrue(rebuilt.channel() == expectedRebuild,
+                            "rebuilt receiver should take the lowest free channel " + expectedRebuild
+                                    + ", got " + rebuilt.channel() + " (used=" + used + ")");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** Controller NBT save/load round trip keeps formed state, turntable side, energy and payload slot. */
+    @GameTest(template = "gametest_platform", timeoutTicks = 200)
+    public void controllerNbtRoundTrip(GameTestHelper helper) {
+        buildTurntable(helper);
+        helper.runAfterDelay(25, () -> {
+            ServerLevel level = helper.getLevel();
+            BlockPos controllerPos = helper.absolutePos(CONTROLLER);
+            ControllerBlockEntity controller = formedTurntable(helper, controllerPos);
+            controller.setTurntableInputSide(1);
+            controller.energy().receiveInternal(12_345, false);
+            controller.setPayload(PayloadModules.stackFor(PayloadModules.SAIL));
+            CompoundTag tag = controller.saveWithId(level.registryAccess());
+            BlockEntity loaded = BlockEntity.loadStatic(controllerPos, controller.getBlockState(), tag,
+                    level.registryAccess());
+            helper.assertTrue(loaded instanceof ControllerBlockEntity copy, "loaded block entity should be a controller");
+            ControllerBlockEntity copy = (ControllerBlockEntity) loaded;
+            helper.assertTrue(copy.isFormed(), "formed flag should persist");
+            helper.assertTrue(copy.turntableInput() == 1, "turntable input side should persist");
+            helper.assertTrue(copy.energy().getEnergyStored() == 12_345, "energy buffer should persist");
+            helper.assertTrue(copy.getPayload().is(ModRegistry.SOLAR_SAIL_MODULE.get()), "payload slot should persist");
+            helper.succeed();
+        });
+    }
+
+    /** Right-click interactions: payload dismantler returns materials; a held launch vehicle loads 1 frame and rejects a second. */
+    @GameTest(template = "gametest_large", timeoutTicks = 120)
+    public void payloadInteractionsDismantleAndLoadRocket(GameTestHelper helper) {
+        BlockPos beltRel = new BlockPos(5, 2, 5);
+        helper.setBlock(beltRel, belt(Direction.EAST));
+        helper.runAfterDelay(5, () -> {
+            ServerLevel level = helper.getLevel();
+            BlockPos beltPos = helper.absolutePos(beltRel);
+            var player = helper.makeMockPlayer(GameType.SURVIVAL);
+            PayloadModuleEntity toDismantle = PayloadRouting.spawnOnNode(level, beltPos,
+                    PayloadModules.stackFor(PayloadModules.FRAME));
+            helper.assertTrue(toDismantle != null, "frame payload should spawn on the belt");
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModRegistry.PAYLOAD_DISMANTLER.get()));
+            toDismantle.interact(player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(toDismantle.isRemoved(), "dismantled payload should be removed");
+            helper.assertTrue(player.getInventory().countItem(ModRegistry.SPECIAL_STEEL_FRAME.get().asItem()) >= 32,
+                    "dismantling a frame should return 32 special steel frames");
+            helper.assertTrue(player.getInventory().countItem(ModRegistry.CRYO_INFUSED_ENERGY_PIPE.get().asItem()) >= 6,
+                    "dismantling a frame should return 6 cryo-infused energy pipes");
+            ItemStack rocket = new ItemStack(ModRegistry.LAUNCH_VEHICLE.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, rocket);
+            PayloadModuleEntity frame = PayloadRouting.spawnOnNode(level, beltPos,
+                    PayloadModules.stackFor(PayloadModules.FRAME));
+            helper.assertTrue(frame != null, "frame should spawn on the belt");
+            frame.interact(player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(frame.isRemoved(), "frame should be loaded into the held launch vehicle");
+            helper.assertTrue(rocket.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0) == 1,
+                    "rocket cargo should be 1 frame");
+            PayloadModuleEntity second = PayloadRouting.spawnOnNode(level, beltPos,
+                    PayloadModules.stackFor(PayloadModules.FRAME));
+            helper.assertTrue(second != null, "second frame should spawn on the belt");
+            second.interact(player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(!second.isRemoved(), "second frame must stay on the belt");
+            helper.assertTrue(rocket.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0) == 1,
+                    "rocket cargo must stay at 1 frame");
+            helper.succeed();
         });
     }
 }
