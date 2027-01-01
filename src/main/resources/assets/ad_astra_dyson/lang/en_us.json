@@ -334,7 +334,7 @@
   "emi.category.ad_astra_dyson.deconstructor": "Dyson Module Deconstructor",
   "emi.category.ad_astra_dyson.multiblock_structure": "Multiblock Structure",
   "entity.ad_astra_dyson.payload_module": "Payload Module",
-  "advancement.ad_astra_dyson.root.title": "Ad Astra Dyson",
+  "advancement.ad_astra_dyson.root.title": "Ad Astra: Dyson",
   "advancement.ad_astra_dyson.root.description": "Obtain a special steel ingot and start the Dyson project",
   "advancement.ad_astra_dyson.frame_cutter.title": "First Machine",
   "advancement.ad_astra_dyson.frame_cutter.description": "Craft a frame cutting machine",
