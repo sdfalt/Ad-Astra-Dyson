@@ -42,9 +42,24 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class PayloadRouting {
     /** Height of the conveyor belt surface above a track block position (matches the 4/16 belt model). */
     public static final double RAIL_TOP = 0.25;
-    /** Vertical offset of the rotating disc rendered on top of the flat 7x7x1 turntable. */
-    public static final double DISC_OFFSET_Y = 1.0;
+    /**
+     * The turntable's 7x7x1 base (and its controller) sits one block BELOW the belt layer, so the
+     * rotating disc on top of the base is flush with the belt surface instead of sticking up a
+     * whole block. The rail/disc travel layer is therefore {@code controller Y + 1}.
+     */
+    public static final int TURNTABLE_RAIL_OFFSET = 1;
+    /**
+     * Vertical offset of the bottom of the rotating disc above the controller/base layer. With the
+     * disc thickness below, the disc top lands exactly on the belt surface of the rail layer
+     * ({@code TURNTABLE_RAIL_OFFSET + RAIL_TOP}).
+     */
+    public static final double DISC_OFFSET_Y = 1.10;
     public static final double DISC_THICKNESS = 0.15;
+
+    /** World Y of the belt / disc travel layer of a turntable (one block above its controller). */
+    public static int turntableRailY(ControllerBlockEntity turntable) {
+        return turntable.getBlockPos().getY() + TURNTABLE_RAIL_OFFSET;
+    }
 
     /** Result of a route search: either an adjacent consumer to deliver to, or a list of nodes to walk. */
     public record Route(ControllerBlockEntity consumer, List<BlockPos> nodes) {
@@ -96,9 +111,10 @@ public final class PayloadRouting {
         return sideDirection(turntable, turntable.turntableInput());
     }
 
-    /** Conveyor node just outside the centre of one side of the turntable (must align with the disc centre). */
+    /** Conveyor node just outside the centre of one side of the turntable, on the disc/belt layer. */
     public static BlockPos sideRailPos(ControllerBlockEntity turntable, int side) {
-        return turntable.turntableCenter().relative(sideDirection(turntable, side), 4);
+        BlockPos flat = turntable.turntableCenter().relative(sideDirection(turntable, side), 4);
+        return new BlockPos(flat.getX(), turntableRailY(turntable), flat.getZ());
     }
 
     /** Conveyor node just outside the centre of the turntable's configured input side. */
@@ -137,7 +153,7 @@ public final class PayloadRouting {
     public static List<BlockPos> exitRailPositions(ControllerBlockEntity turntable) {
         Direction dir = exitDirection(turntable);
         Direction tangent = dir.getClockWise();
-        BlockPos front = turntable.turntableCenter().relative(dir, 4);
+        BlockPos front = sideRailPos(turntable, turntable.turntableOutput());
         List<BlockPos> result = new ArrayList<>();
         result.add(front);
         for (int t = 1; t <= 3; t++) {
@@ -154,7 +170,7 @@ public final class PayloadRouting {
      * a belt that is off-centre by one or two blocks still feeds the disc.
      */
     public static int entrySide(ControllerBlockEntity turntable, BlockPos node) {
-        if (node.getY() != turntable.getBlockPos().getY()) {
+        if (node.getY() != turntableRailY(turntable)) {
             return -1;
         }
         BlockPos rel = node.subtract(turntable.turntableCenter());
@@ -180,7 +196,7 @@ public final class PayloadRouting {
      * any cell of a rim edge; the touched side becomes the turntable input side.
      */
     public static int rimSide(ControllerBlockEntity turntable, BlockPos cell, Direction outward) {
-        if (cell.getY() != turntable.getBlockPos().getY()) {
+        if (cell.getY() != turntableRailY(turntable)) {
             return -1;
         }
         BlockPos rel = cell.subtract(turntable.turntableCenter());
@@ -209,10 +225,10 @@ public final class PayloadRouting {
             return false;
         }
         BlockPos next = rail.relative(state.getValue(HeavyRailBlock.FACING));
-        if (next.getY() != turntable.getBlockPos().getY()) {
+        if (next.getY() != turntableRailY(turntable)) {
             return false;
         }
-        return ControllerBlockEntity.turntableContaining(level, next) == turntable || next.equals(turntable.getBlockPos());
+        return ControllerBlockEntity.turntableContaining(level, next) == turntable;
     }
 
     /**
@@ -224,7 +240,7 @@ public final class PayloadRouting {
     public static ControllerBlockEntity turntableBeside(ServerLevel level, BlockPos rail) {
         for (Direction dir : Direction.Plane.HORIZONTAL) {
             ControllerBlockEntity turntable = ControllerBlockEntity.turntableContaining(level, rail.relative(dir));
-            if (turntable != null && turntable.isFormed() && turntable.getBlockPos().getY() == rail.getY()
+            if (turntable != null && turntable.isFormed() && turntableRailY(turntable) == rail.getY()
                     && isEntryRail(turntable, rail)) {
                 return turntable;
             }
@@ -241,7 +257,7 @@ public final class PayloadRouting {
     public static ControllerBlockEntity turntableBesideAny(ServerLevel level, BlockPos rail) {
         for (Direction dir : Direction.Plane.HORIZONTAL) {
             ControllerBlockEntity turntable = ControllerBlockEntity.turntableContaining(level, rail.relative(dir));
-            if (turntable != null && turntable.isFormed() && turntable.getBlockPos().getY() == rail.getY()) {
+            if (turntable != null && turntable.isFormed() && turntableRailY(turntable) == rail.getY()) {
                 return turntable;
             }
         }
@@ -317,7 +333,7 @@ public final class PayloadRouting {
     public static int outputSideStatus(ServerLevel level, ControllerBlockEntity turntable) {
         boolean inward = false;
         for (BlockPos pos : exitRailPositions(turntable)) {
-            if (pos.getY() != turntable.getBlockPos().getY() || !isRailNode(level, pos)) {
+            if (pos.getY() != turntableRailY(turntable) || !isRailNode(level, pos)) {
                 continue;
             }
             if (railPointsInto(level, pos, turntable)) {
@@ -342,7 +358,7 @@ public final class PayloadRouting {
         BlockPos next = current.relative(state.getValue(HeavyRailBlock.FACING));
         if (isTurntable(level, next)) {
             return level.getBlockEntity(next) instanceof ControllerBlockEntity turntable && turntable.isFormed()
-                    ? turntable : null;
+                    && turntableRailY(turntable) == current.getY() ? turntable : null;
         }
         ControllerBlockEntity turntable = ControllerBlockEntity.turntableContaining(level, next);
         return turntable != null && turntable.isFormed() ? turntable : null;
@@ -629,7 +645,7 @@ public final class PayloadRouting {
                 return null;
             }
             for (BlockPos exit : exitRailPositions(controller)) {
-                if (exit.getY() == current.getY() && isRailNode(level, exit)
+                if (exit.getY() == turntableRailY(controller) && isRailNode(level, exit)
                         && !railPointsInto(level, exit, controller) && !isNodeOccupied(level, exit)) {
                     return exit;
                 }
@@ -669,7 +685,7 @@ public final class PayloadRouting {
             }
             List<BlockPos> exits = new ArrayList<>();
             for (BlockPos rail : exitRailPositions(controller)) {
-                if (isRailNode(level, rail) && rail.getY() == current.getY()
+                if (isRailNode(level, rail) && rail.getY() == turntableRailY(controller)
                         && !railPointsInto(level, rail, controller)) {
                     exits.add(rail);
                 }
@@ -682,7 +698,7 @@ public final class PayloadRouting {
             if (isRailNode(level, next)) {
                 if (isTurntable(level, next)) {
                     if (level.getBlockEntity(next) instanceof ControllerBlockEntity turntable
-                            && turntable.isFormed() && turntable.getBlockPos().getY() == current.getY()
+                            && turntable.isFormed() && turntableRailY(turntable) == current.getY()
                             && isEntryRail(turntable, current) && railPointsInto(level, current, turntable)) {
                         result.add(next);
                     }
@@ -692,7 +708,7 @@ public final class PayloadRouting {
                 continue;
             }
             ControllerBlockEntity turntable = ControllerBlockEntity.turntableContaining(level, next);
-            if (turntable != null && turntable.isFormed() && turntable.getBlockPos().getY() == current.getY()
+            if (turntable != null && turntable.isFormed() && turntableRailY(turntable) == current.getY()
                     && isEntryRail(turntable, current) && railPointsInto(level, current, turntable)
                     && !result.contains(turntable.getBlockPos())) {
                 result.add(turntable.getBlockPos());

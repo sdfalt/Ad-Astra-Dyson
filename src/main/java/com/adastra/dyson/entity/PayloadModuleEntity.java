@@ -274,7 +274,8 @@ public class PayloadModuleEntity extends Entity {
         }
         ControllerBlockEntity otherLayer = PayloadRouting.turntableAtDifferentY(level, currentNode);
         if (otherLayer != null) {
-            hintNearby(level, "message.ad_astra_dyson.turntable.y_mismatch", otherLayer.getBlockPos().getY());
+            hintNearby(level, "message.ad_astra_dyson.turntable.y_mismatch",
+                    PayloadRouting.turntableRailY(otherLayer));
             return;
         }
         ControllerBlockEntity consumer = PayloadRouting.adjacentConsumer(level, currentNode);

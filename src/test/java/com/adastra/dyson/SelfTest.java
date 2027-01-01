@@ -11,6 +11,7 @@ import com.adastra.dyson.util.LaunchRules;
 import com.adastra.dyson.util.ReceiverFuelRules;
 import com.adastra.dyson.recipe.MachineProcess;
 import com.adastra.dyson.world.DysonRingData;
+import com.adastra.dyson.world.PayloadRouting;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.world.inventory.ContainerData;
@@ -55,6 +56,7 @@ public final class SelfTest {
         channelAssignment();
         receiverFuelRules();
         infoPanelGeometry();
+        turntableAlignment();
         System.out.println();
         System.out.println("SelfTest: " + passed + " passed, " + failures.size() + " failed");
         for (String failure : failures) {
@@ -313,6 +315,18 @@ public final class SelfTest {
         check("info panel clamped on tiny screen", GuiLayout.infoPanelX(100, 176, 100) == 2);
         check("info panel y follows top", GuiLayout.infoPanelY(20, 80, 400) == 20);
         check("info panel y clamped on short screen", GuiLayout.infoPanelY(300, 80, 200) == 118);
+    }
+
+    // ---- turntable alignment (base sits one block below the belt layer) ---------------------
+
+    private static void turntableAlignment() {
+        check("turntable rail layer is one above base", PayloadRouting.TURNTABLE_RAIL_OFFSET == 1);
+        check("turntable disc top flush with belt surface",
+                Math.abs(PayloadRouting.DISC_OFFSET_Y + PayloadRouting.DISC_THICKNESS
+                        - (PayloadRouting.TURNTABLE_RAIL_OFFSET + PayloadRouting.RAIL_TOP)) < 1e-9);
+        double restOnDisc = PayloadRouting.DISC_OFFSET_Y + PayloadRouting.DISC_THICKNESS + 0.02;
+        double restOnBelt = PayloadRouting.TURNTABLE_RAIL_OFFSET + PayloadRouting.RAIL_TOP;
+        check("turntable payload rests level with belt payloads", Math.abs(restOnDisc - restOnBelt) <= 0.021);
     }
 
     // ---- language files ----------------------------------------------------------------------

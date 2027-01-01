@@ -464,3 +464,24 @@
   `Done (2.457s)!`、0 ERROR；中英文各 399 键且键集一致；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,073,591 字节，
   sha256 `f51993be9ddeb9ae05b8aedb6f663fef80b541f762a9ab85e7649773d982bd57`，`.sha256` 与测试服 `mods/` 已同步，
   README 规模行已刷新。仍无 gametest，EMI 未实测，新增 UI/Jade 文案待玩家客户端确认。
+
+### 转台与传送带齐平（2027-01-01 13:06，实机反馈）
+
+- 用户反馈：转台的控制器与传送带在同一层，整个 7×7×1 底座把圆盘顶高一整格，接上传送带很突兀；希望把控制器/底座放到传送带下一格，让传送带直接与圆盘对齐。
+- 改法：把转台的「轨道层」从控制器所在层改为**控制器上方一层**（`PayloadRouting.TURNTABLE_RAIL_OFFSET = 1`，
+  `turntableRailY(turntable)`），7×7×1 底座与控制器放在传送带下一格（下沉一格）即可让圆盘与带面齐平：
+  - 圆盘高度：`DISC_OFFSET_Y` 1.0→1.10（`ControllerRenderer.DISC_Y` 直接取它），圆盘顶面 `1.10 + 0.15 = 1.25` 与轨道层带面 `1 + 0.25 = 1.25` 完全一致；
+    载荷在圆盘上的停靠高度（`+0.02`）与传送带上（`+0.25`）只差 0.02 格，不再向上跳一格。
+  - `ControllerBlockEntity.turntableCells()`：7×7 占位索引改在 `controller Y + 1`（轨道层），传送带/对接口在 `y+1` 指向圆盘、贴边判定都按该层匹配；
+    `PayloadRouting` 的 `sideRailPos`/`exitRailPositions`/`entrySide`/`rimSide`/`railPointsInto`/`turntableBeside(Any)`/`outputSideStatus`/
+    `turntableAhead`/`nextBeltStep`/`neighbours` 全部改用 `turntableRailY`。
+  - 旧存档里底座与传送带铺在同一层的转台不再连通：`turntableAtDifferentY` 会检测到并把 `y_mismatch` 提示改为圆盘所在高度
+    「圆盘在 y=…，请把传送带铺在圆盘所在高度（或把转台整体下移一格）」；把转台整体下移一格（或把传送带抬到圆盘层）即可恢复。
+  - 文案：中英同步更新 `gui.ad_astra_dyson.turntable.hint`、`jei.ad_astra_dyson.info.maglev_turntable_core`、
+    `jei.ad_astra_dyson.structure.ports.maglev_turntable`、`message.ad_astra_dyson.turntable.y_mismatch`，`tools/gen_conveyor.py` 模板同步；
+    README 转台章节补充摆放说明。
+  - 自检：`SelfTest` 新增 `turntableAlignment` 3 项（轨道层偏移 = 1、圆盘顶面与带面齐平、圆盘/传送带停靠高度差 ≤ 0.02），现 179 项通过。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 179/179）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.034s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,074,074 字节，sha256
+  `60cd4779fa5e2ad2aa03365e66f4b4f13f560382d7c15bf52a819576e728e14b`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  转台下沉摆放后的实际观感与旧存档迁移待玩家客户端确认。

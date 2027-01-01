@@ -430,7 +430,11 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return hatches.getOrDefault(HatchKind.ORBITAL_DOCKING_PORT, List.of());
     }
 
-    /** Centre of the 7x7 turntable footprint (same y as the controller), three blocks in front of it. */
+    /**
+     * Centre of the 7x7 turntable footprint (same y as the controller/base layer), three blocks in
+     * front of it. The disc surface and belts travel on the layer above it
+     * ({@link com.adastra.dyson.world.PayloadRouting#turntableRailY}).
+     */
     public BlockPos turntableCenter() {
         Direction facing = getBlockState().getValue(ControllerBlock.FACING);
         return worldPosition.offset(facing.getStepX() * 3, 0, facing.getStepZ() * 3);
@@ -528,14 +532,19 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return owner;
     }
 
-    /** The 49 footprint cells of a formed turntable (7x7 at the controller's Y). */
+    /**
+     * The 49 footprint cells of a formed turntable on the belt/disc travel layer (7x7 at
+     * {@code controller Y + 1}); the 7x7x1 base itself sits one block lower, so the disc is flush
+     * with the conveyor belts instead of sticking up above them.
+     */
     private long[] turntableCells() {
         BlockPos center = turntableCenter();
+        int railY = center.getY() + PayloadRouting.TURNTABLE_RAIL_OFFSET;
         long[] cells = new long[49];
         int i = 0;
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
-                cells[i++] = new BlockPos(center.getX() + dx, center.getY(), center.getZ() + dz).asLong();
+                cells[i++] = new BlockPos(center.getX() + dx, railY, center.getZ() + dz).asLong();
             }
         }
         return cells;

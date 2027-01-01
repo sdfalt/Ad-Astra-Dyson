@@ -37,8 +37,12 @@ import java.util.Map;
  */
 public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEntity> {
     private static final ResourceLocation DISC_TEXTURE = AdAstraDyson.id("textures/block/turntable_disc.png");
-    /** Top of the 7x7x1 base blocks; the disc sits just above it. */
-    private static final float DISC_Y = 1.01F;
+    /**
+     * Bottom of the rotating disc relative to the controller/base layer: the 7x7x1 base sits one
+     * block below the belts, so the disc top ({@code DISC_Y + DISC_THICKNESS} = 1.25) is flush with
+     * the belt surface on the layer above.
+     */
+    private static final float DISC_Y = (float) PayloadRouting.DISC_OFFSET_Y;
     private static final float DISC_THICKNESS = 0.15F;
     private static final float HALF = 3.5F;
     /** Peak angular speed of the turntable disc in degrees per second. */
