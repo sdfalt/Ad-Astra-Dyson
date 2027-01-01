@@ -19,6 +19,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -383,12 +384,8 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
         this.renderTooltip(g, mouseX, mouseY);
     }
 
-    /** Draws the small side information box next to the GUI for the launch pad / station receiver. */
-    private void renderInfoPanel(GuiGraphics g) {
-        if (!supportsChannel()) {
-            return;
-        }
-        PackedData.View d = PackedData.view(menu.data());
+    /** Lines shown in the side information box next to the GUI. */
+    private List<Component> infoPanelLines(PackedData.View d) {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("gui.ad_astra_dyson.info_panel.channel", d.get(GuiLayout.C_CHANNEL)));
         if (kind == MultiblockType.Kind.LAUNCH_PAD) {
@@ -419,11 +416,35 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                     payload.isEmpty() ? Component.translatable("gui.ad_astra_dyson.tooltip.empty")
                             : payload.getHoverName()));
         }
+        return lines;
+    }
+
+    /**
+     * Screen-space bounds of the side information box, or null for controllers without one. Also
+     * reported to JEI as a GUI exclusion area so its ingredient panel moves aside instead of
+     * overlapping the box.
+     */
+    @Nullable
+    public Rect2i infoPanelArea() {
+        if (!supportsChannel() || font == null) {
+            return null;
+        }
+        PackedData.View d = PackedData.view(menu.data());
+        int height = ControllerInfoPanel.measure(font, infoPanelLines(d));
         int panelX = leftPos + imageWidth + GuiLayout.INFO_PANEL_GAP;
         if (panelX + ControllerInfoPanel.WIDTH > this.width - 2) {
             panelX = leftPos - GuiLayout.INFO_PANEL_GAP - ControllerInfoPanel.WIDTH;
         }
-        ControllerInfoPanel.render(g, font, panelX, topPos, lines);
+        return new Rect2i(panelX, topPos, ControllerInfoPanel.WIDTH, height);
+    }
+
+    /** Draws the small side information box next to the GUI for the launch pad / station receiver. */
+    private void renderInfoPanel(GuiGraphics g) {
+        Rect2i area = infoPanelArea();
+        if (area == null) {
+            return;
+        }
+        ControllerInfoPanel.render(g, font, area.getX(), area.getY(), infoPanelLines(PackedData.view(menu.data())));
     }
 
     /** Payload slot details: launch vehicle cargo / fuel on the pad, or the payload slot hint. */

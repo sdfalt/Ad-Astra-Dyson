@@ -13,7 +13,7 @@ import java.util.List;
  * panels): shows the full status / fuel / channel details without crowding the 176 px panel.
  */
 final class ControllerInfoPanel {
-    static final int WIDTH = 118;
+    static final int WIDTH = 128;
     private static final int PAD = 5;
     private static final int LINE_HEIGHT = 10;
     private static final int BG = 0xD0101620;
@@ -24,8 +24,12 @@ final class ControllerInfoPanel {
     private ControllerInfoPanel() {
     }
 
-    /** Draws the box with wrapped lines at (x, y) and returns its total height. */
-    static int render(GuiGraphics g, Font font, int x, int y, List<Component> lines) {
+    /** Total height of the box for the given lines (wrapped to the panel width). */
+    static int measure(Font font, List<Component> lines) {
+        return PAD * 2 + Math.max(1, wrap(font, lines).size()) * LINE_HEIGHT - 1;
+    }
+
+    private static List<FormattedCharSequence> wrap(Font font, List<Component> lines) {
         List<FormattedCharSequence> wrapped = new ArrayList<>();
         for (Component line : lines) {
             if (line.getString().isEmpty()) {
@@ -34,6 +38,12 @@ final class ControllerInfoPanel {
                 wrapped.addAll(font.split(line, WIDTH - PAD * 2 - 2));
             }
         }
+        return wrapped;
+    }
+
+    /** Draws the box with wrapped lines at (x, y) and returns its total height. */
+    static int render(GuiGraphics g, Font font, int x, int y, List<Component> lines) {
+        List<FormattedCharSequence> wrapped = wrap(font, lines);
         int height = PAD * 2 + Math.max(1, wrapped.size()) * LINE_HEIGHT - 1;
         g.fill(x, y, x + WIDTH, y + height, BG);
         g.fill(x, y, x + WIDTH, y + 1, BORDER);

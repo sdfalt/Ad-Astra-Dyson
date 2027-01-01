@@ -413,3 +413,16 @@
   `Done (1.979s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,062,778 字节，sha256
   `c2081bacc8da21318344aae32e81d80542c524b9502a3cf58d1e25d64fd574cb`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   侧边信息框排版、频道自动编号与近距离投影渲染待玩家实机确认。
+
+### 修复：侧边信息框与 JEI 重叠（2027-01-01 09:39，实机反馈）
+
+- 用户反馈：打开 JEI 时侧边信息框被 JEI 物品列表盖住；希望信息框能把 JEI 挤开，而不是缩写/截断信息框。
+- 修正：在 `AdAstraJeiPlugin.registerGuiHandlers` 中为 `ControllerScreen` 注册 `IGuiContainerHandler#getGuiExtraAreas`，
+  返回 `ControllerScreen.infoPanelArea()`（按当前行数换行计算出的屏幕坐标矩形）；JEI 会把它作为 GUI 排除区域，
+  自动移动/收缩自己的物品与书签面板让开（与配方书/状态效果的机制相同）。
+- 顺带把 `ControllerInfoPanel` 加宽到 128 px 并把换行/测量拆成 `measure` + `wrap`，`ControllerScreen` 抽出 `infoPanelLines`
+  供渲染与 `infoPanelArea` 共用，避免两处计算不一致。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 148/148）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.291s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,064,256 字节，sha256
+  `0d0b70950924de05d18a13d26b5a8b491c5363c7fc8df0ca21ece59e94162a24`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  JEI 让位效果待玩家实机确认。

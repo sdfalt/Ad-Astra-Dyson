@@ -2,6 +2,7 @@ package com.adastra.dyson.compat.jei;
 
 import com.adastra.dyson.AdAstraDyson;
 import com.adastra.dyson.block.MachineBlock;
+import com.adastra.dyson.client.ControllerScreen;
 import com.adastra.dyson.client.HatchScreen;
 import com.adastra.dyson.client.MachineScreen;
 import com.adastra.dyson.compat.IntegrationContent;
@@ -21,6 +22,7 @@ import com.adastra.dyson.util.RecipeFill;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.RecipeType;
@@ -37,6 +39,7 @@ import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -219,6 +222,15 @@ public final class AdAstraJeiPlugin implements IModPlugin {
         // Drag-and-drop fill: drag an item from a JEI recipe onto the machine input slot / hatch slots.
         registration.addGhostIngredientHandler(MachineScreen.class, new JeiGhostFillHandlers.MachineGhostHandler());
         registration.addGhostIngredientHandler(HatchScreen.class, new JeiGhostFillHandlers.HatchGhostHandler());
+        // The launch pad / station receiver screens draw a side information box beside the panel;
+        // report it as a JEI exclusion area so JEI's ingredient list moves aside instead of overlapping.
+        registration.addGuiContainerHandler(ControllerScreen.class, new IGuiContainerHandler<ControllerScreen>() {
+            @Override
+            public List<Rect2i> getGuiExtraAreas(ControllerScreen screen) {
+                Rect2i area = screen.infoPanelArea();
+                return area == null ? List.of() : List.of(area);
+            }
+        });
     }
 
     @Override
