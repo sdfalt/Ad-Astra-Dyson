@@ -334,7 +334,7 @@
   "emi.category.ad_astra_dyson.deconstructor": "戴森模块拆解机",
   "emi.category.ad_astra_dyson.multiblock_structure": "多方块结构",
   "entity.ad_astra_dyson.payload_module": "载荷模块",
-  "advancement.ad_astra_dyson.root.title": "Ad Astra：戴森",
+  "advancement.ad_astra_dyson.root.title": "Ad Astra：戴森球",
   "advancement.ad_astra_dyson.root.description": "获得特种钢锭，开始建设戴森工程",
   "advancement.ad_astra_dyson.frame_cutter.title": "第一台机器",
   "advancement.ad_astra_dyson.frame_cutter.description": "合成一台框架切割机",

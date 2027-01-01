@@ -725,3 +725,11 @@
   进度树根节点标题改为 `Ad Astra: Dyson`（en_us）/ `Ad Astra：戴森`（zh_cn）。
 - 重新构建产物：`dist/ad_astra_dyson-0.21.0beta.jar` 1,127,978 字节，sha256
   `da97946ca0d1f6b1f5087a654317afec8801d8bafc90eb41ab697cbf5a4756af`，`.sha256` 与测试服 `mods/` 已同步；`selfTest` 237/237，README 规模行已刷新。
+
+### 项目名补充「球」：Ad Astra: Dyson Sphere / Ad Astra：戴森球（2027-01-01 17:29）
+
+- 按用户意见，中文名在「戴森」后补「球」，英文同步为 `Dyson Sphere`：项目名英文 `Ad Astra: Dyson Sphere`、中文 `Ad Astra：戴森球`；
+  `mods.toml` 的 `displayName`、`description` 中英行、`gradle.properties` 的 `mod_name`/`mod_description`、README 标题、
+  进度树根节点标题（en_us `Ad Astra: Dyson Sphere` / zh_cn `Ad Astra：戴森球`）同步；模组 ID 保持 `ad_astra_dyson` 不变。
+- 重新构建产物：`dist/ad_astra_dyson-0.21.0beta.jar` 1,127,993 字节，sha256
+  `825106cd627decc35ec1a1d953bd62da71db5d263be573d3e8210d4bb01918b1`，`.sha256` 与测试服 `mods/` 已同步；`selfTest` 237/237，README 规模行已刷新。

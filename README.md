@@ -1,4 +1,4 @@
-# Ad Astra: Dyson v0.21.0beta（Ad Astra：戴森）
+# Ad Astra: Dyson Sphere v0.21.0beta（Ad Astra：戴森球）
 
 NeoForge 1.21.1（NeoForge 21.1.252）的 Ad Astra 附属模组，按 v0.21 设计总表实现。
 作者：sdfalt；协议：MIT（见 [LICENSE](LICENSE)）；版本：0.21.0beta（首个公开测试版）。
