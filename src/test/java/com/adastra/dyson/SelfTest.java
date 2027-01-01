@@ -12,6 +12,7 @@ import com.adastra.dyson.util.LaunchRules;
 import com.adastra.dyson.util.ReceiverFuelRules;
 import com.adastra.dyson.recipe.MachineProcess;
 import com.adastra.dyson.world.DysonRingData;
+import com.adastra.dyson.world.PayloadRecovery;
 import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.TurntableRouting;
 import com.google.gson.JsonObject;
@@ -418,36 +419,45 @@ public final class SelfTest {
     private static void payloadRecovery() {
         BlockPos near = new BlockPos(10, 70, 10);
         check("recovery keeps a valid node", near.equals(
-                PayloadRouting.findRecoveryNode(near, p -> p.equals(near))));
+                PayloadRecovery.findRecoveryNode(near, p -> p.equals(near))));
         BlockPos adjacent = new BlockPos(11, 70, 10);
         check("recovery checks immediate neighbours", adjacent.equals(
-                PayloadRouting.findRecoveryNode(near, p -> p.equals(adjacent))));
+                PayloadRecovery.findRecoveryNode(near, p -> p.equals(adjacent))));
         BlockPos below = new BlockPos(10, 69, 10);
         check("recovery checks one layer below", below.equals(
-                PayloadRouting.findRecoveryNode(near, p -> p.equals(below))));
+                PayloadRecovery.findRecoveryNode(near, p -> p.equals(below))));
         BlockPos outerRow = new BlockPos(14, 70, 10);
         check("recovery finds belt on broken turntable outer row", outerRow.equals(
-                PayloadRouting.findRecoveryNode(near, p -> p.equals(outerRow))));
+                PayloadRecovery.findRecoveryNode(near, p -> p.equals(outerRow))));
         BlockPos diagonal = new BlockPos(12, 70, 12);
         check("recovery searches rings up to radius 4", diagonal.equals(
-                PayloadRouting.findRecoveryNode(near, p -> p.equals(diagonal))));
+                PayloadRecovery.findRecoveryNode(near, p -> p.equals(diagonal))));
         BlockPos tooFar = new BlockPos(15, 70, 10);
-        check("recovery ignores nodes beyond radius 4", PayloadRouting.findRecoveryNode(near, p -> p.equals(tooFar)) == null);
-        check("recovery returns null when nothing is near", PayloadRouting.findRecoveryNode(near, p -> false) == null);
-        // Path blocking: a wall between the payload and the candidate rejects the ring candidate.
-        check("recovery blocked by wall", PayloadRouting.findRecoveryNode(near, p -> p.equals(outerRow),
-                p -> p.equals(new BlockPos(12, 70, 10))) == null);
-        check("recovery passes clear path", outerRow.equals(PayloadRouting.findRecoveryNode(near,
+        check("recovery ignores nodes beyond radius 4", PayloadRecovery.findRecoveryNode(near, p -> p.equals(tooFar)) == null);
+        check("recovery returns null when nothing is near", PayloadRecovery.findRecoveryNode(near, p -> false) == null);
+        // Path blocking: a wall spanning the full one-cell margin (z=9..11 at x=12) rejects the ring candidate.
+        check("recovery blocked by full wall", PayloadRecovery.findRecoveryNode(near, p -> p.equals(outerRow),
+                p -> p.getX() == 12 && p.getZ() >= 9 && p.getZ() <= 11 && p.getY() >= 69 && p.getY() <= 71) == null);
+        // A single blocked cell is detoured around (BFS through the expanded bounding box).
+        check("recovery detours around single wall cell", outerRow.equals(PayloadRecovery.findRecoveryNode(near,
+                p -> p.equals(outerRow), p -> p.equals(new BlockPos(12, 70, 10)))));
+        // Two blocked cells leave the z=9 side open; three block the whole margin.
+        check("recovery detours around two-cell wall", outerRow.equals(PayloadRecovery.findRecoveryNode(near,
+                p -> p.equals(outerRow), p -> p.equals(new BlockPos(12, 70, 10)) || p.equals(new BlockPos(12, 70, 11)))));
+        check("recovery passes clear path", outerRow.equals(PayloadRecovery.findRecoveryNode(near,
                 p -> p.equals(outerRow), p -> p.equals(new BlockPos(12, 71, 10)))));
         check("recovery adjacent neighbour ignores path",
-                adjacent.equals(PayloadRouting.findRecoveryNode(near, p -> p.equals(adjacent), p -> true)));
-        // L-shaped detour: the X-first path is blocked at (11,70,10) but the Z-first path around it is clear.
-        check("recovery allows L-shaped detour", diagonal.equals(PayloadRouting.findRecoveryNode(near,
+                adjacent.equals(PayloadRecovery.findRecoveryNode(near, p -> p.equals(adjacent), p -> true)));
+        // L-shaped detour: the direct path is blocked at (11,70,10) but the BFS goes around it.
+        check("recovery allows L-shaped detour", diagonal.equals(PayloadRecovery.findRecoveryNode(near,
                 p -> p.equals(diagonal), p -> p.equals(new BlockPos(11, 70, 10)))));
         // Topology epoch bumps on route invalidation so open turntable panels refresh immediately.
         long beforeEpoch = PayloadRouting.routeEpoch();
         PayloadRouting.invalidateRoutes();
         check("route epoch advances", PayloadRouting.routeEpoch() > beforeEpoch);
+        long beforeLevelEpoch = PayloadRouting.routeEpoch(null);
+        PayloadRouting.invalidateRoutes(null);
+        check("global route epoch advances via level overload", PayloadRouting.routeEpoch(null) > beforeLevelEpoch);
     }
 
     // ---- language files ----------------------------------------------------------------------

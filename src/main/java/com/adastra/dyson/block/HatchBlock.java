@@ -51,12 +51,12 @@ public class HatchBlock extends BaseEntityBlock {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
-        PayloadRouting.invalidateRoutes();
+        PayloadRouting.invalidateRoutes(level);
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        PayloadRouting.invalidateRoutes();
+        PayloadRouting.invalidateRoutes(level);
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
@@ -64,7 +64,7 @@ public class HatchBlock extends BaseEntityBlock {
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block block,
                                    BlockPos fromPos, boolean isMoving) {
         super.neighborChanged(state, level, pos, block, fromPos, isMoving);
-        PayloadRouting.invalidateRoutes();
+        PayloadRouting.invalidateRoutes(level);
     }
 
     @Override

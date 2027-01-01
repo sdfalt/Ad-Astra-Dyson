@@ -12,7 +12,6 @@ import com.adastra.dyson.world.TurntableRouting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,7 +20,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Structure validation, per-server index maintenance (turntable footprint cells, docking ports,
@@ -69,14 +67,14 @@ final class ControllerStructure {
                 index.putTurntableCells(dimension, cells, c);
             }
             c.indexedTurntableCells = cells;
-            PayloadRouting.invalidateRoutes();
+            PayloadRouting.invalidateRoutes(level);
         }
 
         List<BlockPos> ports = active ? c.portPositions() : List.of();
         if (!ports.equals(c.indexedPorts)) {
             index.setPorts(dimension, c, ports);
             c.indexedPorts = ports.isEmpty() ? List.of() : List.copyOf(ports);
-            PayloadRouting.invalidateRoutes();
+            PayloadRouting.invalidateRoutes(level);
         }
 
         if (active && c.type().kind == MultiblockType.Kind.STATION_RECEIVER) {
@@ -109,7 +107,7 @@ final class ControllerStructure {
         }
         index.removeStationReceiver(dimension, c.getBlockPos());
         index.removeLaunchPad(dimension, c.getBlockPos());
-        PayloadRouting.invalidateRoutes();
+        PayloadRouting.invalidateRoutes(level);
     }
 
     /**
@@ -167,7 +165,7 @@ final class ControllerStructure {
             }
         }
         if (changed) {
-            PayloadRouting.invalidateRoutes();
+            PayloadRouting.invalidateRoutes(level);
             c.setChanged();
             c.syncToClient();
             if (!c.status.isEmpty() || c.formed) {

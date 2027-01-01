@@ -29,8 +29,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Predicate;
 
 /**
  * Routing for physical payload modules on the heavy-load track.
@@ -109,7 +109,9 @@ public final class PayloadRouting {
      */
     private static final long ROUTE_TTL_TICKS = 20;
     private static final int MAX_CACHED_ROUTES = 4096;
-    private static final AtomicLong ROUTE_EPOCH = new AtomicLong();
+    /** Global epoch (tests / callers without a level) plus per-dimension epochs so a belt change in one dimension does not flush other dimensions. */
+    private static final AtomicLong GLOBAL_EPOCH = new AtomicLong();
+    private static final Map<ResourceKey<Level>, AtomicLong> DIMENSION_EPOCHS = new ConcurrentHashMap<>();
     private static final Map<MinecraftServer, Map<ResourceKey<Level>, Map<RouteKey, CachedRoute>>> ROUTE_CACHE =
             new WeakHashMap<>();
 
@@ -119,14 +121,33 @@ public final class PayloadRouting {
     private record CachedRoute(Route route, long expiresAt, long epoch) {
     }
 
-    /** Invalidates every cached route (rail / controller / port topology changed). */
+    /** Invalidates every cached route in every dimension (rail / controller / port topology changed). */
     public static void invalidateRoutes() {
-        ROUTE_EPOCH.incrementAndGet();
+        GLOBAL_EPOCH.incrementAndGet();
     }
 
-    /** Current topology epoch: bumped whenever rails, controllers or ports change (clients use it to refresh panels). */
+    /** Invalidates the cached routes of one dimension; {@code null} falls back to invalidating everything. */
+    public static void invalidateRoutes(@Nullable Level level) {
+        if (level == null) {
+            GLOBAL_EPOCH.incrementAndGet();
+            return;
+        }
+        DIMENSION_EPOCHS.computeIfAbsent(level.dimension(), key -> new AtomicLong()).incrementAndGet();
+    }
+
+    /** Global topology epoch (bumped by {@link #invalidateRoutes()}). */
     public static long routeEpoch() {
-        return ROUTE_EPOCH.get();
+        return GLOBAL_EPOCH.get();
+    }
+
+    /** Combined topology epoch of one dimension: changes when that dimension or everything is invalidated. */
+    public static long routeEpoch(@Nullable Level level) {
+        long base = GLOBAL_EPOCH.get();
+        if (level == null) {
+            return base;
+        }
+        AtomicLong dimension = DIMENSION_EPOCHS.get(level.dimension());
+        return base + (dimension == null ? 0 : dimension.get());
     }
 
     /** Drops all cached routes of a stopping server. */
@@ -140,6 +161,7 @@ public final class PayloadRouting {
         if (dimensions != null) {
             dimensions.remove(level.dimension());
         }
+        DIMENSION_EPOCHS.remove(level.dimension());
     }
 
     private static Map<RouteKey, CachedRoute> routeCache(ServerLevel level) {
@@ -160,113 +182,6 @@ public final class PayloadRouting {
      */
     public static boolean isNodeOccupied(ServerLevel level, BlockPos node) {
         return PayloadOccupancy.isOccupied(level, node);
-    }
-
-    /**
-     * Finds a rail node to re-seat a payload whose current node disappeared (belt or turntable
-     * controller removed): the cell itself, its 6 neighbours, then horizontal rings of radius
-     * 2..4 on the same layer and one above/below. This lets a payload sitting on a removed belt
-     * roll onto a nearby belt and a payload on a broken turntable disc re-seat onto a belt four
-     * cells away instead of floating in place forever. Pure predicate form for self tests.
-     */
-    @Nullable
-    public static BlockPos findRecoveryNode(BlockPos near, Predicate<BlockPos> isRailNode) {
-        return findRecoveryNode(near, isRailNode, pos -> false);
-    }
-
-    /**
-     * Same as {@link #findRecoveryNode(BlockPos, Predicate)} but ring candidates (radius 2..4)
-     * are only accepted when the straight path from {@code near} to the candidate does not pass
-     * through a blocked cell, so a payload never re-seats through a wall or floor.
-     */
-    @Nullable
-    public static BlockPos findRecoveryNode(BlockPos near, Predicate<BlockPos> isRailNode,
-                                            Predicate<BlockPos> isBlocked) {
-        if (isRailNode.test(near)) {
-            return near;
-        }
-        for (Direction dir : Direction.values()) {
-            BlockPos candidate = near.relative(dir);
-            if (isRailNode.test(candidate)) {
-                return candidate;
-            }
-        }
-        for (int radius = 2; radius <= 4; radius++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
-                        continue;
-                    }
-                    for (int dy : new int[]{0, -1, 1}) {
-                        BlockPos candidate = near.offset(dx, dy, dz);
-                        if (!isRailNode.test(candidate)) {
-                            continue;
-                        }
-                        if (!pathClear(near, candidate, isBlocked)) {
-                            continue;
-                        }
-                        return candidate;
-                    }
-                }
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Checks whether either axis-aligned path from {@code from} to {@code to} (X -> Z -> Y or
-     * Z -> X -> Y) has no blocked intermediate cell, so an L-shaped detour around a wall is accepted.
-     */
-    private static boolean pathClear(BlockPos from, BlockPos to, Predicate<BlockPos> isBlocked) {
-        return pathClear(from, to, isBlocked, true) || pathClear(from, to, isBlocked, false);
-    }
-
-    /** One axis-aligned path: {@code xFirst} = X -> Z -> Y, otherwise Z -> X -> Y. */
-    private static boolean pathClear(BlockPos from, BlockPos to, Predicate<BlockPos> isBlocked, boolean xFirst) {
-        int x = from.getX();
-        int y = from.getY();
-        int z = from.getZ();
-        int tx = to.getX();
-        int ty = to.getY();
-        int tz = to.getZ();
-        if (xFirst) {
-            while (x != tx) {
-                x += Integer.signum(tx - x);
-                if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
-                    return false;
-                }
-            }
-            while (z != tz) {
-                z += Integer.signum(tz - z);
-                if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
-                    return false;
-                }
-            }
-        } else {
-            while (z != tz) {
-                z += Integer.signum(tz - z);
-                if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
-                    return false;
-                }
-            }
-            while (x != tx) {
-                x += Integer.signum(tx - x);
-                if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
-                    return false;
-                }
-            }
-        }
-        while (y != ty) {
-            y += Integer.signum(ty - y);
-            if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean isIntermediateEnd(int x, int y, int z, int tx, int ty, int tz) {
-        return x == tx && y == ty && z == tz;
     }
 
     /** Spawns a physical payload module resting on a rail node. Returns null if invalid or occupied. */
@@ -387,7 +302,7 @@ public final class PayloadRouting {
             return computeRoute(level, origin, payload);
         }
         long now = level.getGameTime();
-        long epoch = ROUTE_EPOCH.get();
+        long epoch = routeEpoch(level);
         Map<RouteKey, CachedRoute> cache = routeCache(level);
         RouteKey key = new RouteKey(origin.asLong(), moduleType);
         CachedRoute cached = cache.get(key);

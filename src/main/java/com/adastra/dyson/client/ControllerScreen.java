@@ -1,7 +1,6 @@
 package com.adastra.dyson.client;
 
 import com.adastra.dyson.AdAstraDyson;
-import com.adastra.dyson.Config;
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import com.adastra.dyson.compat.IntegrationContent;
 import com.adastra.dyson.compat.RecipeViewerCompat;
@@ -13,7 +12,6 @@ import com.adastra.dyson.network.ModNetwork;
 import com.adastra.dyson.network.SetChannelPayload;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.util.LaunchRules;
-import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.TurntableRouting;
@@ -189,160 +187,20 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
 
     @Override
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
-        g.blit(texture, leftPos, topPos, 0, 0, imageWidth, imageHeight);
-        PackedData.View d = PackedData.view(menu.data());
-        GuiLayout.Rect energy = GuiLayout.CONTROLLER_ENERGY;
-        GuiRenderHelper.drawEnergy(g, leftPos + energy.x(), topPos + energy.y(), energy.w(), energy.h(),
-                d.get(GuiLayout.C_ENERGY), d.get(GuiLayout.C_MAX_ENERGY));
-        GuiLayout.Rect progress = GuiLayout.CONTROLLER_PROGRESS;
-        if (kind == MultiblockType.Kind.TURNTABLE) {
-            // The turntable has no crafting progress; show the current output-side rotation instead.
-            GuiRenderHelper.drawProgress(g, leftPos + progress.x(), topPos + progress.y(), progress.w(), progress.h(),
-                    d.get(GuiLayout.C_AUX3), 360);
-        } else {
-            if (kind == MultiblockType.Kind.LAUNCH_MATRIX || kind == MultiblockType.Kind.STATION_RECEIVER) {
-                // No crafting progress: reuse the bar for the rocket fuel buffer (launch matrix) or
-                // the cargo fuel tank (station receiving module).
-                GuiRenderHelper.drawBar(g, leftPos + progress.x(), topPos + progress.y(), progress.w(), progress.h(),
-                        d.get(GuiLayout.C_TANK3), d.get(GuiLayout.C_TANK3_CAP), 0xFFC25A16, 0xFFFFC070);
-            } else {
-                GuiRenderHelper.drawProgress(g, leftPos + progress.x(), topPos + progress.y(), progress.w(), progress.h(),
-                        d.get(GuiLayout.C_PROGRESS), d.get(GuiLayout.C_MAX_PROGRESS));
-            }
-        }
-        if (kind == MultiblockType.Kind.FUEL_TOWER) {
-            GuiLayout.Rect[] tanks = GuiLayout.CONTROLLER_FUEL_TANKS;
-            GuiRenderHelper.drawFluid(g, leftPos + tanks[0].x(), topPos + tanks[0].y(), tanks[0].w(), tanks[0].h(),
-                    fuelFluidId(ModFluids.LIQUID_HYDROGEN), d.get(GuiLayout.C_TANK1), d.get(GuiLayout.C_TANK1_CAP));
-            GuiRenderHelper.drawFluid(g, leftPos + tanks[1].x(), topPos + tanks[1].y(), tanks[1].w(), tanks[1].h(),
-                    fuelFluidId(ModFluids.LIQUID_OXYGEN), d.get(GuiLayout.C_TANK2), d.get(GuiLayout.C_TANK2_CAP));
-            GuiRenderHelper.drawFluid(g, leftPos + tanks[2].x(), topPos + tanks[2].y(), tanks[2].w(), tanks[2].h(),
-                    fuelFluidId(ModFluids.ROCKET_FUEL), d.get(GuiLayout.C_TANK3), d.get(GuiLayout.C_TANK3_CAP));
-        }
+        ControllerPanelRenderer.renderBg(panelContext(g));
     }
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, titleLabelX, titleLabelY, GuiRenderHelper.COLOR_TITLE, false);
-        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GuiRenderHelper.COLOR_LABEL, false);
+        ControllerPanelRenderer.renderLabels(panelContext(g));
+    }
 
-        PackedData.View d = PackedData.view(menu.data());
-        int x = GuiLayout.CONTROLLER_TEXT_X;
-        int width = textWidth();
-        boolean formed = d.get(GuiLayout.C_FORMED) != 0;
-
-        g.drawString(font, Component.translatable(formed ? "gui.ad_astra_dyson.status.formed"
-                        : "gui.ad_astra_dyson.status.unformed"), x, GuiLayout.CONTROLLER_LINE_STATUS_Y,
-                formed ? GuiRenderHelper.COLOR_GOOD : GuiRenderHelper.COLOR_BAD, false);
-
-        g.drawString(font, Component.translatable("gui.ad_astra_dyson.line.energy",
-                        GuiRenderHelper.shortNumber(d.get(GuiLayout.C_ENERGY)),
-                        GuiRenderHelper.shortNumber(d.get(GuiLayout.C_MAX_ENERGY))),
-                x, GuiLayout.CONTROLLER_LINE_ENERGY_Y, GuiRenderHelper.COLOR_TEXT, false);
-
-        if (kind == MultiblockType.Kind.LAUNCH_MATRIX) {
-            Component fuelLine = Config.RING_FRAME_LAUNCH_FUEL.get() <= 0
-                    ? Component.translatable("gui.ad_astra_dyson.launch.fuel_disabled")
-                    : Component.translatable("gui.ad_astra_dyson.launch.fuel_line",
-                    GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3)), GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3_CAP)));
-            g.drawString(font, fuelLine, x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y, GuiRenderHelper.COLOR_TEXT, false);
-        } else if (kind == MultiblockType.Kind.LAUNCH_PAD) {
-            int maxProgress = d.get(GuiLayout.C_MAX_PROGRESS);
-            if (maxProgress > 1) {
-                g.drawString(font, Component.translatable("gui.ad_astra_dyson.launch_pad.countdown",
-                        d.get(GuiLayout.C_PROGRESS), maxProgress), x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
-                        GuiRenderHelper.COLOR_TEXT, false);
-            } else {
-                int status = d.get(GuiLayout.C_AUX5);
-                int color = status == 1 ? GuiRenderHelper.COLOR_GOOD
-                        : (status == 0 || status == 2 ? GuiRenderHelper.COLOR_DIM : GuiRenderHelper.COLOR_WARN);
-                // The side info panel shows the full status; the panel line is clipped to its width
-                // (hovering the row shows the complete text).
-                g.drawString(font, font.plainSubstrByWidth(
-                                ControllerInfoContent.launchPadPanelLine(d).getString(), width),
-                        x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y, color, false);
-            }
-        } else if (kind == MultiblockType.Kind.LASER_RECEIVER || kind == MultiblockType.Kind.ADVANCED_LASER_RECEIVER) {
-            int efficiency = d.get(GuiLayout.C_AUX1);
-            if (efficiency <= 0) {
-                g.drawString(font, Component.translatable("gui.ad_astra_dyson.line.idle"), x,
-                        GuiLayout.CONTROLLER_LINE_PROGRESS_Y, GuiRenderHelper.COLOR_DIM, false);
-            } else {
-                // Multiply in long: 200,000,000 * 100 overflows int and would show a negative rate.
-                long capByEfficiency = (long) ControllerBlockEntity.receiverMaxOutput(kind) * efficiency / 100L;
-                int rate = (int) Math.min(capByEfficiency, d.get(GuiLayout.C_AUX2));
-                g.drawString(font, Component.translatable("gui.ad_astra_dyson.laser.generating",
-                        GuiRenderHelper.exact(rate)), x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
-                        GuiRenderHelper.COLOR_GOOD, false);
-            }
-        } else if (kind == MultiblockType.Kind.STATION_RECEIVER) {
-            int fuel = d.get(GuiLayout.C_TANK3);
-            g.drawString(font, Component.translatable("gui.ad_astra_dyson.station.fuel_line",
-                            GuiRenderHelper.exact(fuel), GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3_CAP))),
-                    x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
-                    fuel > 0 ? GuiRenderHelper.COLOR_TEXT : GuiRenderHelper.COLOR_DIM, false);
-        } else if (kind == MultiblockType.Kind.FUEL_TOWER && minecraft != null && minecraft.level != null
-                && SolarStation.isSolarStation(minecraft.level)) {
-            // The fuel tower cannot run in the solar station: too hot to produce.
-            g.drawString(font, Component.translatable("gui.ad_astra_dyson.fuel_tower.too_hot"), x,
-                    GuiLayout.CONTROLLER_LINE_PROGRESS_Y, GuiRenderHelper.COLOR_WARN, false);
-        } else if (kind != MultiblockType.Kind.TURNTABLE) {
-            int maxProgress = d.get(GuiLayout.C_MAX_PROGRESS);
-            Component progressLine = maxProgress > 1
-                    ? Component.translatable("gui.ad_astra_dyson.line.progress", d.get(GuiLayout.C_PROGRESS), maxProgress)
-                    : Component.translatable("gui.ad_astra_dyson.line.idle");
-            g.drawString(font, progressLine, x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
-                    maxProgress > 1 ? GuiRenderHelper.COLOR_TEXT : GuiRenderHelper.COLOR_DIM, false);
-        }
-
-        int y = kind == MultiblockType.Kind.TURNTABLE ? 41 : GuiLayout.CONTROLLER_LINE_EXTRA_Y;
-        Component reason = ClientPayloadHandler.controllerStatus(menu.pos());
-        if (!formed && kind != MultiblockType.Kind.TURNTABLE) {
-            if (!reason.getString().isEmpty()) {
-                g.drawString(font, font.plainSubstrByWidth(reason.getString(), width), x, y,
-                        GuiRenderHelper.COLOR_WARN, false);
-            }
-            return;
-        }
-        if (supportsChannel()) {
-            // The channel row (edit box + apply button) sits here; the payload/rocket details moved
-            // to the payload slot tooltip so they stay visible without crowding the row.
-            g.drawString(font, Component.translatable("gui.ad_astra_dyson.channel.label"),
-                    GuiLayout.CONTROLLER_CHANNEL_LABEL_X, GuiLayout.CONTROLLER_CHANNEL_LABEL_Y,
-                    GuiRenderHelper.COLOR_LABEL, false);
-            return;
-        }
-        switch (kind) {
-            case LASER_RECEIVER, ADVANCED_LASER_RECEIVER -> g.drawString(font,
-                    Component.translatable("gui.ad_astra_dyson.laser.line",
-                            d.get(GuiLayout.C_AUX1), d.get(GuiLayout.C_AUX2)), x, y, GuiRenderHelper.COLOR_GOOD, false);
-            case LAUNCH_MATRIX -> {
-                if (minecraft != null && minecraft.level != null && !SolarStation.isSolarStation(minecraft.level)) {
-                    // The launch matrix only fires at the sun from the solar station dimension.
-                    g.drawString(font, Component.translatable("gui.ad_astra_dyson.launch_matrix.wrong_dimension"),
-                            x, y, GuiRenderHelper.COLOR_WARN, false);
-                    break;
-                }
-                int ring = d.get(GuiLayout.C_AUX1);
-                Component line = ring >= DysonRingData.STAGES
-                        ? Component.translatable("gui.ad_astra_dyson.ring.complete", d.get(GuiLayout.C_AUX6))
-                        : Component.translatable("gui.ad_astra_dyson.ring.line", ring + 1, DysonRingData.STAGES,
-                        d.get(GuiLayout.C_AUX2), d.get(GuiLayout.C_AUX3),
-                        d.get(GuiLayout.C_AUX4), d.get(GuiLayout.C_AUX5));
-                g.drawString(font, line, x, y, ring >= DysonRingData.STAGES
-                        ? GuiRenderHelper.COLOR_GOOD : GuiRenderHelper.COLOR_TEXT, false);
-            }
-            case FUEL_TOWER -> g.drawString(font, Component.translatable("gui.ad_astra_dyson.fuel_tower.hint"),
-                    x, y, GuiRenderHelper.COLOR_DIM, false);
-            case TURNTABLE -> g.drawString(font, font.plainSubstrByWidth(
-                            Component.translatable("gui.ad_astra_dyson.turntable.line",
-                                    Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX1)),
-                                    Component.translatable("gui.ad_astra_dyson.turntable.side." + d.get(GuiLayout.C_AUX2)))
-                                    .getString(), width),
-                    x, y, GuiRenderHelper.COLOR_DIM, false);
-            default -> {
-            }
-        }
+    private ControllerPanelRenderer.Context panelContext(GuiGraphics g) {
+        boolean solarStation = minecraft != null && minecraft.level != null
+                && SolarStation.isSolarStation(minecraft.level);
+        return new ControllerPanelRenderer.Context(g, font, menu, kind, leftPos, topPos,
+                GuiLayout.CONTROLLER_TEXT_X, textWidth(), titleLabelX, titleLabelY, inventoryLabelX, inventoryLabelY,
+                title, playerInventoryTitle, solarStation, texture, imageWidth, imageHeight);
     }
 
     @Override
@@ -377,7 +235,8 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     private List<Component> infoPanelLines(PackedData.View d) {
         if (kind == MultiblockType.Kind.TURNTABLE) {
             long gameTime = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : Long.MIN_VALUE;
-            long epoch = PayloadRouting.routeEpoch();
+            long epoch = minecraft != null && minecraft.level != null
+                    ? PayloadRouting.routeEpoch(minecraft.level) : PayloadRouting.routeEpoch();
             if (gameTime != Long.MIN_VALUE && (turntableWorldTick == Long.MIN_VALUE || gameTime < turntableWorldTick
                     || gameTime - turntableWorldTick >= 5 || epoch != turntableWorldEpoch)) {
                 turntableWorldTick = gameTime;

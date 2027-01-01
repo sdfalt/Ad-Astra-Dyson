@@ -84,19 +84,19 @@ public class HeavyRailBlock extends BaseEntityBlock {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
-        PayloadRouting.invalidateRoutes();
+        PayloadRouting.invalidateRoutes(level);
     }
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        PayloadRouting.invalidateRoutes();
+        PayloadRouting.invalidateRoutes(level);
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean isMoving) {
         super.neighborChanged(state, level, pos, block, fromPos, isMoving);
-        PayloadRouting.invalidateRoutes();
+        PayloadRouting.invalidateRoutes(level);
     }
 
     @Override

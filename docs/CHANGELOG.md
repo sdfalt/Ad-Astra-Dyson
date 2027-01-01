@@ -628,3 +628,24 @@
 - **验证**：`./gradlew build --offline` 通过（`selfTest` 233/233）；带 4 前置的 `./gradlew runServer --offline` 冒烟
   `Done (2.118s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,100,673 字节，sha256
   `be2e0cffb3eba6c5f83d8cd391935d3d105d90bb21d88c339db789f04f9bae1a`；`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+
+### P2：恢复 BFS 绕行、按维度纪元、控制器/界面进一步拆分（2027-01-01 15:30，用户确认 P1 与 EMI 拖拽填充正常后）
+
+- **P2-8 恢复搜索改为小范围 BFS**：`PayloadRecovery.pathClear` 在两端点包围盒各外扩 1 格内做 6 向 BFS（不穿方块），
+  支持 L 形与多步绕行；整面墙（含上下各 1 格）仍拒绝。自检相应更新为「整面墙拒绝 / 单格与两格墙绕行 / L 形绕行 / 超距返回空」。
+- **P2-6 拆分 `PayloadRecovery`**（111 行）：`findRecoveryNode`（两个重载）与 `pathClear` 从 `PayloadRouting`（537→452 行）迁出，
+  `PayloadModuleEntity`/`SelfTest` 改引用新类。
+- **P2-9 路由纪元按维度**：`PayloadRouting` 增加 `invalidateRoutes(Level)` 与 `routeEpoch(Level)`（全局纪元 + 每维度纪元），
+  `findRoute` 用维度纪元校验缓存；传送带/控制器/接口仓/结构校验/转台控制调用改为传 `level`，卸载维度时清理该维度纪元；
+  无参 `invalidateRoutes()`/`routeEpoch()` 保留（测试/无上下文调用）。`ControllerScreen` 用 `routeEpoch(level)` 触发转台面板即时刷新。
+- **P2-5 拆分 `ControllerTanks`（107 行）与 `ControllerTurntableControl`（80 行）**：能量/流体罐创建、接收模块燃料剩余空间与入队方法、
+  转台输入/输出侧切换与旋转耗能从 `ControllerBlockEntity`（909→805 行）迁出，BE 保留同名公开方法委托。
+- **P2-7 拆分 `ControllerPanelRenderer`**（197 行）：`renderBg`（能量条、进度/燃料条、燃料塔三罐）与 `renderLabels`（各 kind 文字标签）
+  从 `ControllerScreen`（473→332 行）迁出，使用 `Context` 记录传递屏幕参数；`ControllerScreen` 只保留控件、侧边信息框、提示与输入。
+- **P2-10 信息框换行缓存**：`ControllerInfoPanel` 增加单条换行缓存（相同行列表复用 `font.split` 结果），JEI/EMI 每帧多次询问区域时不再重复换行；
+  清理各拆分类的未用导入。
+- **P3-10 gametest 说明**：离线 ModDevGradle 仍未配置 `gameTestServer` 与结构模板，本轮未引入世界级自动测试；
+  纯逻辑自检 233→236 项。长期项仅剩只有中/英文、完整生存数值节奏待玩家反馈（EMI 拖拽/填充已确认正常）。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 236/236）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.063s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,109,499 字节，sha256
+  `c1bc280a46837779345b245815c2b4b7fc60d44305b8267df0429c83d9cc1185`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。

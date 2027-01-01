@@ -1,7 +1,5 @@
 package com.adastra.dyson.blockentity;
 
-import com.adastra.dyson.Config;
-import com.adastra.dyson.block.ControllerBlock;
 import com.adastra.dyson.multiblock.MultiblockType;
 import com.adastra.dyson.registry.ModComponents;
 import com.adastra.dyson.registry.ModRegistry;

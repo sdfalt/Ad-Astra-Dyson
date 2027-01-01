@@ -72,7 +72,7 @@ public class ControllerBlock extends BaseEntityBlock {
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
-        PayloadRouting.invalidateRoutes();
+        PayloadRouting.invalidateRoutes(level);
     }
 
 
@@ -117,7 +117,7 @@ public class ControllerBlock extends BaseEntityBlock {
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        PayloadRouting.invalidateRoutes();
+        PayloadRouting.invalidateRoutes(level);
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ControllerBlockEntity controller) {
             controller.onControllerRemoved();
         }

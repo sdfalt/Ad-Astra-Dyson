@@ -2,14 +2,13 @@ package com.adastra.dyson.entity;
 
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import com.adastra.dyson.registry.ModComponents;
-import com.adastra.dyson.registry.ModEntities;
 import com.adastra.dyson.registry.ModRegistry;
 import com.adastra.dyson.util.PayloadModules;
 import com.adastra.dyson.world.PayloadOccupancy;
+import com.adastra.dyson.world.PayloadRecovery;
 import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.TurntableRouting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -183,7 +182,7 @@ public class PayloadModuleEntity extends Entity {
             // The belt/controller under the payload was removed: try to re-seat it on a rail node
             // at, next to, or up to 4 cells away from its current position (e.g. the outer belt row
             // of a broken turntable) so it never stays frozen and blocking forever.
-            BlockPos recovered = PayloadRouting.findRecoveryNode(blockPosition(),
+            BlockPos recovered = PayloadRecovery.findRecoveryNode(blockPosition(),
                     candidate -> PayloadRouting.isRailNode(level, candidate),
                     candidate -> {
                         var state = level.getBlockState(candidate);

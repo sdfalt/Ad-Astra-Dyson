@@ -10,18 +10,14 @@ import com.adastra.dyson.multiblock.MultiblockValidator;
 import com.adastra.dyson.network.SyncControllerStatusPayload;
 import com.adastra.dyson.recipe.ProcessTable;
 import com.adastra.dyson.registry.ModBlockEntities;
-import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.registry.ModRegistry;
 import com.adastra.dyson.util.LaunchRules;
 import com.adastra.dyson.util.MachineUtil;
 import com.adastra.dyson.util.ModEnergyStorage;
 import com.adastra.dyson.util.PayloadHolder;
-import com.adastra.dyson.util.PayloadModules;
-import com.adastra.dyson.util.ReceiverFuelRules;
 import com.adastra.dyson.world.ControllerChannels;
 import com.adastra.dyson.world.ControllerIndex;
 import com.adastra.dyson.world.PayloadRouting;
-import com.adastra.dyson.world.TurntableRouting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -211,42 +207,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
             case LAUNCH_PAD -> new LaunchPadLogic();
             case TURNTABLE -> new TurntableLogic();
         };
-        int capacity = type.kind == MultiblockType.Kind.ADVANCED_LASER_RECEIVER
-                ? ADVANCED_ENERGY_CAPACITY : ENERGY_CAPACITY;
-        this.energy = new ModEnergyStorage(capacity, capacity, capacity)
-                .external(false, false)
-                .onChange(this::setChanged);
-        if (type.kind == MultiblockType.Kind.TURNTABLE) {
-            // The turntable has a built-in FE port instead of an energy hatch.
-            energy.external(true, false);
-        }
-        if (type.kind == MultiblockType.Kind.FUEL_TOWER) {
-            h2Tank = new FluidTank(2_000, f -> f.getFluid() == ModFluids.LIQUID_HYDROGEN.source()) {
-                @Override
-                protected void onContentsChanged() {
-                    setChanged();
-                }
-            };
-            o2Tank = new FluidTank(2_000, f -> f.getFluid() == ModFluids.LIQUID_OXYGEN.source()) {
-                @Override
-                protected void onContentsChanged() {
-                    setChanged();
-                }
-            };
-        }
-        // The fuel tower produces rocket fuel; the launch matrix and launch pad burn / dispense it;
-        // the station receiver collects cargo fuel shipped by launch vehicles and outputs it.
-        if (type.kind == MultiblockType.Kind.FUEL_TOWER || type.kind == MultiblockType.Kind.LAUNCH_MATRIX
-                || type.kind == MultiblockType.Kind.LAUNCH_PAD || type.kind == MultiblockType.Kind.STATION_RECEIVER) {
-            int tankCapacity = type.kind == MultiblockType.Kind.STATION_RECEIVER
-                    ? Config.STATION_FUEL_CAPACITY.get() : 8_000;
-            fuelTank = new FluidTank(tankCapacity, f -> f.getFluid() == ModFluids.ROCKET_FUEL.source()) {
-                @Override
-                protected void onContentsChanged() {
-                    setChanged();
-                }
-            };
-        }
+        this.energy = ControllerTanks.createEnergy(this, type.kind);
+        ControllerTanks.initFluidTanks(this, type.kind);
     }
 
     public MultiblockType type() {
@@ -488,49 +450,29 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         ControllerIndex.discard(server);
     }
 
-    /** Free cargo-fuel capacity of a station receiver (tank space minus fuel still queued for unloading). */
+    /** Free cargo-fuel capacity of a station receiver (see {@link ControllerTanks}). */
     public int fuelSpace() {
-        if (fuelTank == null) {
-            return 0;
-        }
-        return ReceiverFuelRules.space(fuelTank.getFluidAmount(), fuelTank.getCapacity(), inboundFuel);
+        return ControllerTanks.fuelSpace(this);
     }
 
     /** Payload modules delivered by a rocket and still queued for unloading (station receiver). */
     public int inboundCargoCount() {
-        return inboundCargo.size();
+        return ControllerTanks.inboundCargoCount(this);
     }
 
     /** Cargo fuel (mB) delivered by a rocket and still queued for unloading (station receiver). */
     public int inboundFuel() {
-        return inboundFuel;
+        return ControllerTanks.inboundFuel(this);
     }
 
     /** Queues cargo fuel (mB) delivered by a cargo launch vehicle; it unloads into the tank on touchdown. */
     public void enqueueRocketFuel(int amount) {
-        if (amount <= 0 || type.kind != MultiblockType.Kind.STATION_RECEIVER) {
-            return;
-        }
-        inboundFuel += amount;
-        if (arrivalTicks <= 0) {
-            arrivalTicks = ARRIVAL_ANIMATION_TICKS;
-            syncToClient();
-        }
-        setChanged();
+        ControllerTanks.enqueueRocketFuel(this, amount);
     }
 
     /** Queues payload modules delivered by a cargo launch vehicle; the station receiver emits them onto the belt. */
     public void enqueueRocketCargo(int payloadType, int count) {
-        ItemStack template = PayloadModules.stackFor(payloadType);
-        for (int i = 0; i < count; i++) {
-            inboundCargo.add(template.copyWithCount(1));
-        }
-        // Start the arrival animation (descent, unload dwell, return flight) on the receiving module.
-        if (arrivalTicks <= 0) {
-            arrivalTicks = ARRIVAL_ANIMATION_TICKS;
-            syncToClient();
-        }
-        setChanged();
+        ControllerTanks.enqueueRocketCargo(this, payloadType, count);
     }
 
     @Override
@@ -777,67 +719,21 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return Math.max(0, steps) * Config.TURNTABLE_ROTATE_ENERGY.get();
     }
 
-    /** Records the side a payload actually entered from (adopted automatically when a centred belt feeds the disc). */
+    /** Records the side a payload actually entered from (see {@link ControllerTurntableControl}). */
     public void setTurntableInputSide(int side) {
-        int next = Math.floorMod(side, 4);
-        if (type.kind != MultiblockType.Kind.TURNTABLE || !formed || next == turntableInput) {
-            return;
-        }
-        turntableInput = next;
-        PayloadRouting.invalidateRoutes();
-        setChanged();
-        syncToClient();
+        ControllerTurntableControl.setInputSide(this, side);
     }
 
     /** Cycles the side payloads enter the turntable from (no energy cost). */
     public boolean cycleTurntableInput(ServerPlayer player) {
-        if (type.kind != MultiblockType.Kind.TURNTABLE || !formed) {
-            return false;
-        }
-        turntableInput = (turntableInput + 1) % 4;
-        setChanged();
-        player.displayClientMessage(Component.translatable("message.ad_astra_dyson.turntable.input_set",
-                Component.translatable("gui.ad_astra_dyson.turntable.side." + turntableInput)), true);
-        return true;
+        return ControllerTurntableControl.cycleInput(this, player);
     }
 
     /** Cycles the side payloads leave toward; the disc turns to that side and consumes FE per 90 degrees. */
     public boolean cycleTurntableOutput(ServerPlayer player) {
-        if (!(level instanceof ServerLevel serverLevel) || type.kind != MultiblockType.Kind.TURNTABLE || !formed) {
-            return false;
-        }
-        int next = (turntableOutput + 1) % 4;
-        int steps = (next - turntableOutput + 4) % 4;
-        int cost = rotateCost(steps);
-        if (cost > 0 && energy.extractInternal(cost, true) < cost) {
-            player.displayClientMessage(Component.translatable("message.ad_astra_dyson.turntable.no_energy", cost), true);
-            return false;
-        }
-        if (cost > 0) {
-            energy.extractInternal(cost, false);
-        }
-        turntableOutput = next;
-        turntableAngle = turntableOutput * 90;
-        PayloadRouting.invalidateRoutes();
-        setChanged();
-        syncToClient();
-        ControllerEffects.turntableTurn(this, serverLevel);
-        player.displayClientMessage(Component.translatable("message.ad_astra_dyson.turntable.output_set",
-                Component.translatable("gui.ad_astra_dyson.turntable.side." + turntableOutput)), true);
-        // Warn right away when the newly selected output side cannot carry payloads away: either a
-        // belt whose arrows point into the disc (it is an input) or no belt at all.
-        int status = TurntableRouting.outputSideStatus(serverLevel, this);
-        if (status == 1) {
-            player.displayClientMessage(Component.translatable("message.ad_astra_dyson.turntable.output_inward",
-                    Component.translatable("gui.ad_astra_dyson.turntable.side." + turntableOutput)), true);
-        } else if (status == 2) {
-            player.displayClientMessage(Component.translatable("message.ad_astra_dyson.turntable.output_empty",
-                    Component.translatable("gui.ad_astra_dyson.turntable.side." + turntableOutput)), true);
-        }
-        return true;
+        return ControllerTurntableControl.cycleOutput(this, player);
     }
 
-    // ---- player interaction ---------------------------------------------------------------
     /** Quick right-click handling with a held item (see {@link ControllerInteraction}). */
     public boolean onPlayerUseItem(ServerPlayer player, ItemStack held) {
         return ControllerInteraction.onPlayerUseItem(this, player, held);

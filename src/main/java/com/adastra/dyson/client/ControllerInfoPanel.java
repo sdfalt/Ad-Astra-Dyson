@@ -25,6 +25,10 @@ final class ControllerInfoPanel {
     private static final int ACCENT = 0xFF2FC7E8;
     private static final int TEXT = 0xDCE9F7;
 
+    /** Single-entry wrap cache: the screen rebuilds an equal line list every frame, avoid re-splitting each call. */
+    private static List<Component> cachedLines;
+    private static List<FormattedCharSequence> cachedWrapped;
+
     private ControllerInfoPanel() {
     }
 
@@ -34,6 +38,9 @@ final class ControllerInfoPanel {
     }
 
     private static List<FormattedCharSequence> wrap(Font font, List<Component> lines) {
+        if (cachedLines != null && cachedLines.equals(lines)) {
+            return cachedWrapped;
+        }
         List<FormattedCharSequence> wrapped = new ArrayList<>();
         for (Component line : lines) {
             if (line.getString().isEmpty()) {
@@ -42,6 +49,8 @@ final class ControllerInfoPanel {
                 wrapped.addAll(font.split(line, GuiLayout.INFO_PANEL_TEXT_WIDTH));
             }
         }
+        cachedLines = List.copyOf(lines);
+        cachedWrapped = wrapped;
         return wrapped;
     }
 
