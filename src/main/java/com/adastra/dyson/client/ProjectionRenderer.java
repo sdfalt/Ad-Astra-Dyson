@@ -53,7 +53,6 @@ import java.util.TreeMap;
 @EventBusSubscriber(modid = AdAstraDyson.MOD_ID, value = Dist.CLIENT)
 public final class ProjectionRenderer {
     private static final int GHOST_ALPHA = 120;
-    private static final double MIN_DISTANCE = 1.5;
     /** The action-bar line fades after ~3 s, so it is refreshed every 2 s while nothing else changes. */
     private static final int MESSAGE_REFRESH_TICKS = 40;
     private static BlockPos origin;
@@ -271,9 +270,6 @@ public final class ProjectionRenderer {
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
-            return;
-        }
-        if (Vec3.atCenterOf(origin).distanceTo(mc.player.position()) < MIN_DISTANCE) {
             return;
         }
         Scan current = ensureScan(mc, selected);

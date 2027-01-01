@@ -6,6 +6,7 @@ import com.adastra.dyson.menu.GuiLayout;
 import com.adastra.dyson.menu.PackedData;
 import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.multiblock.MultiblockType;
+import com.adastra.dyson.util.ChannelRules;
 import com.adastra.dyson.util.LaunchRules;
 import com.adastra.dyson.recipe.MachineProcess;
 import com.adastra.dyson.world.DysonRingData;
@@ -244,6 +245,11 @@ public final class SelfTest {
         check("channel clamp", ControllerBlockEntity.clampChannel(-5) == 0
                 && ControllerBlockEntity.clampChannel(1000) == 1000
                 && ControllerBlockEntity.clampChannel(5000) == 1000);
+        check("first free channel starts at 0", ChannelRules.firstFree(1000, v -> false) == 0);
+        check("first free channel skips occupied prefix", ChannelRules.firstFree(1000, v -> v <= 2) == 3);
+        check("first free channel finds gap", ChannelRules.firstFree(1000, v -> v == 0 || v == 2) == 1);
+        check("first free channel respects max", ChannelRules.firstFree(2, v -> v < 2) == 2);
+        check("first free channel none left", ChannelRules.firstFree(3, v -> true) == -1);
     }
 
     // ---- language files ----------------------------------------------------------------------

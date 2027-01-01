@@ -14,6 +14,7 @@ import com.adastra.dyson.registry.ModBlockEntities;
 import com.adastra.dyson.registry.ModComponents;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.registry.ModRegistry;
+import com.adastra.dyson.util.ChannelRules;
 import com.adastra.dyson.util.LaunchRules;
 import com.adastra.dyson.util.MachineUtil;
 import com.adastra.dyson.util.ModEnergyStorage;
@@ -346,12 +347,21 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return true;
     }
 
-    /** Translatable name of a launch condition mode. */
+    /** Translatable short name of a launch condition mode (button label). */
     public static String launchModeKey(int mode) {
         return switch (LaunchRules.clampMode(mode)) {
             case LaunchRules.MODE_FUEL_FULL -> "gui.ad_astra_dyson.launch_pad.mode.fuel";
             case LaunchRules.MODE_BOTH_FULL -> "gui.ad_astra_dyson.launch_pad.mode.both";
             default -> "gui.ad_astra_dyson.launch_pad.mode.payload";
+        };
+    }
+
+    /** Translatable full sentence of a launch condition mode (side info panel / tooltips). */
+    public static String launchModeFullKey(int mode) {
+        return switch (LaunchRules.clampMode(mode)) {
+            case LaunchRules.MODE_FUEL_FULL -> "gui.ad_astra_dyson.launch_pad.mode.full.fuel";
+            case LaunchRules.MODE_BOTH_FULL -> "gui.ad_astra_dyson.launch_pad.mode.full.both";
+            default -> "gui.ad_astra_dyson.launch_pad.mode.full.payload";
         };
     }
 
@@ -848,12 +858,27 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     private void validate(ServerLevel level) {
         Direction facing = getBlockState().getValue(ControllerBlock.FACING);
         MultiblockValidator.Match match = MultiblockValidator.validate(level, worldPosition, facing, type);
+        boolean wasFormed = formed;
         boolean changed = match.formed != formed || !match.reason.equals(status);
         formed = match.formed;
         status = match.reason;
         hatches = match.hatches;
         updateIndex();
         updateChunkForce(level);
+        // Channel allocation: every time the structure is newly built or rebuilt (and whenever a
+        // loaded/older save has a duplicate channel), start from 0 and pick the lowest channel that
+        // is not occupied by another formed controller of the same kind.
+        if (formed && supportsChannel()) {
+            boolean conflict = findChannelOwner(level.getServer(), type.kind, channel, this) != null;
+            if (!wasFormed || conflict) {
+                int free = ChannelRules.firstFree(CHANNEL_MAX,
+                        value -> findChannelOwner(level.getServer(), type.kind, value, this) != null);
+                if (free >= CHANNEL_MIN && free != channel) {
+                    channel = free;
+                    changed = true;
+                }
+            }
+        }
         if (changed) {
             PayloadRouting.invalidateRoutes();
             setChanged();

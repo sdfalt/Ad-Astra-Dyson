@@ -391,3 +391,25 @@
   `Done (1.966s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,060,104 字节，sha256
   `c96a76a38f958ee6e639d015c5861518af8b30dd55814e45cb1de0fd61b10d1a`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   客户端投影显示待用户实机确认。
+
+## 打磨：侧边信息框、频道自动分配、投影近距离渲染、P2/P3（2027-01-01 09:30，用户需求）
+
+- **侧边信息框（Mekanism 风格）**：新增 `client/ControllerInfoPanel`（118 px 宽、半透明底+青色饰条、自动换行），
+  `ControllerScreen` 在发射台/接收模块界面右侧（空间不足时自动放到左侧）绘制：
+  发射台显示频道、发射条件完整句、完整状态/倒计时、推进剂 x/y mB、货运燃料 x/y mB（无火箭时显示「未放入运载火箭」）；
+  接收模块显示频道、燃料 x/y mB、载荷槽内容。移除面板内右侧的紧凑燃料读数（`GuiLayout.CONTROLLER_LAUNCH_FUEL_AREA` 等常量与相关 tooltip 已删），
+  主面板状态行恢复完整文案并按 140 px 截断；中英文状态文案恢复为完整句子（英文不再只显示 `Fuel`/`Overworld` 等缩写），
+  新增 `launch_pad.mode.full.*` 完整句键与 `info_panel.channel`、`station.payload_line` 键，删除无引用的 `channel.range` 与临时 `*_short` 键（现各 389 键）。
+- **频道自动分配**：新增 `util/ChannelRules.firstFree(max, occupied)`（从 0 依次找第一个空闲值）；
+  `ControllerBlockEntity.validate` 在结构每次**新建/重建成型**时，以及加载的已成型控制器与同类其他控制器频道冲突时，
+  自动从 0 扫描并把第一个未占用频道设为当前频道（`findChannelOwner` 排除自身）；成型后手动设频道仍走 `SetChannelPayload` 的唯一性校验与冲突提示。
+- **投影近距离不渲染修复**：删除 `ProjectionRenderer` 中“玩家与投影原点距离 < 1.5 格直接 return”的判断（`MIN_DISTANCE` 常量一并移除），
+  贴近投影或靠近控制器看投影时也会正常渲染；跨帧 `GhostBuffer` 崩溃修复保持不变。
+- **P2 文档/生成器**：`tools/gen_conveyor.py` 的 `ZH_UPDATES`/`EN_UPDATES` 模板全部与当前语言文件同步（13 处过时文案）；
+  `tools/README.md` 补充 `gen_gui.py` 只画背景框、侧边信息框/频道行/按钮由代码绘制，以及新增手写类（`LaunchRules`、`ChannelRules`、
+  `RocketCollisionEntity`、`ControllerInfoPanel`）与容量配置项说明；README 更新侧边信息框、频道自动分配、接收模块界面与已知缺口。
+- **P3 测试/重构**：`SelfTest` 新增 5 项 `ChannelRules` 检查（现 148 项通过）；界面信息面板抽为独立类，`ControllerScreen` 只负责组织信息行。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 148/148）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (1.979s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,062,778 字节，sha256
+  `c2081bacc8da21318344aae32e81d80542c524b9502a3cf58d1e25d64fd574cb`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  侧边信息框排版、频道自动编号与近距离投影渲染待玩家实机确认。

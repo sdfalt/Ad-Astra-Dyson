@@ -23,8 +23,8 @@
 | `astra_style.py` | 共享像素画风格库（配色、面板、描边） | 库文件，不单独运行 |
 | `pipe_models.py` | 能量管道的方块模型与方块状态（倒角管体、端口状态） | 被 `generate_data.py` 调用；改管道外观改这里 |
 | `gen_m1.py` | M1 资源：M1 贴图/方块状态/模型、语言（合并更新）、配方、掉落表、标签、矿物世界生成、旧空间站维度 | 只替换同名文件；`update_lang()` 以 **合并** 方式写入 `lang/*.json`（保留手工新增键，但会覆盖同名的 ZH/EN 字典键） |
-| `gen_conveyor.py` | 重载传送带模型/贴图、转台圆盘贴图 `turntable_disc.png`，并向语言文件合并传送带/转台文案 | 只动传送带、圆盘贴图与 lang；`ZH_UPDATES`/`EN_UPDATES` 被 `gen_m1.update_lang()` 引用 |
-| `gen_gui.py` | 12 张 256×256 GUI 面板贴图（`textures/gui/*.png`）与 `docs/M1_gui_preview.png` | 布局常量与 `menu/GuiLayout.java` 对应，改界面坐标要两边同步 |
+| `gen_conveyor.py` | 重载传送带模型/贴图、转台圆盘贴图 `turntable_disc.png`，并向语言文件合并传送带/转台文案 | 只动传送带、圆盘贴图与 lang；`ZH_UPDATES`/`EN_UPDATES` 被 `gen_m1.update_lang()` 引用；其中的结构/端口 JEI 信息模板已与当前语言文件同步，改语言文案时记得两边一起改 |
+| `gen_gui.py` | 12 张 256×256 GUI 面板贴图（`textures/gui/*.png`）与 `docs/M1_gui_preview.png` | 只画背景框/槽位/能量条/进度条；频道输入框、发射条件按钮、发射台/接收模块旁的侧边信息框（`ControllerInfoPanel`）以及文字读数均由代码直接绘制，不需要改贴图；槽位/进度条等固定框坐标仍需与 `GuiLayout.java` 同步 |
 | `gen_dyson_sky.py` | 4 张戴森环天空贴图（`textures/environment/dyson_frame|sail|ring|station_ring.png`） | 纯 Python PNG 写入，无依赖 |
 | `gen_launch_vehicle.py` | `client/LaunchVehicleModel.java`、`textures/entity/rocket/launch_vehicle.png`、预览图 | **会重写 Java 源码**；改火箭模型几何/贴图改这里后重跑并编译 |
 | `report_stats.py` | 统计 Java/JSON/PNG/语言键数量并维护 README 的规模行 | `--update` 刷新、`--check` 校验（README 过期返回 1）；见下 |
@@ -37,7 +37,10 @@
 - `data/ad_astra_dyson/planets/`、`dimension/`、`dimension_type/` 中太阳空间站相关 JSON（M1 之后按设计改过，与
   `gen_m1.py` 里的旧 `space_station` 维度不同）。
 - 配方中新增的控制器/材料配方（P0 之后陆续补充）、`data/ad_astra_dyson/recipe/controllers/` 等子目录。
-- Java 源码（除 `LaunchVehicleModel.java` 与 `ModRegistry.java` 的 M0 骨架外）全部手工维护。
+- Java 源码（除 `LaunchVehicleModel.java` 与 `ModRegistry.java` 的 M0 骨架外）全部手工维护；近期新增的关键手写类：
+  `util/LaunchRules`（发射条件纯逻辑）、`util/ChannelRules`（频道自动分配）、`entity/RocketCollisionEntity` + `client/RocketCollisionRenderer`
+  （发射台停放火箭的碰撞实体与空渲染器，需在 `ModEntities`/`ClientRenderers` 注册）、`client/ControllerInfoPanel`（控制器界面旁的信息框）。
+- 配置项 `rocketCargoFuelCapacity`、`stationFuelCapacity` 定义在 `Config.java`，JEI 文案中的容量数字写的是默认值（并注明配置项名），改默认值时要同步语言文件。
 
 ## 统计脚本
 
