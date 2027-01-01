@@ -14,12 +14,14 @@ import com.adastra.dyson.recipe.MachineProcess;
 import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadRecovery;
 import com.adastra.dyson.world.PayloadRouting;
+import com.adastra.dyson.world.SolarStation;
 import com.adastra.dyson.world.TurntableRouting;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.level.Level;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -228,6 +230,8 @@ public final class SelfTest {
                 && LaunchRules.modeLabelKey(1).endsWith(".fuel") && LaunchRules.modeLabelKey(2).endsWith(".both"));
         check("mode full keys", LaunchRules.modeFullKey(0).endsWith(".full.payload")
                 && LaunchRules.modeFullKey(1).endsWith(".full.fuel") && LaunchRules.modeFullKey(2).endsWith(".full.both"));
+        check("solar station dimension predicate", SolarStation.isSolarStation(SolarStation.DIMENSION)
+                && !SolarStation.isSolarStation(Level.OVERWORLD) && !SolarStation.isSolarStation(Level.NETHER));
         check("frame payload full", LaunchRules.isPayloadFull(1));
         check("no payload not full", !LaunchRules.isPayloadFull(0));
         check("partial sails not full", !LaunchRules.isPayloadFull(-5));

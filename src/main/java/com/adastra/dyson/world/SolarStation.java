@@ -71,7 +71,12 @@ public final class SolarStation {
     }
 
     public static boolean isSolarStation(Level level) {
-        return level.dimension().equals(DIMENSION);
+        return isSolarStation(level.dimension());
+    }
+
+    /** Pure dimension-key check (self-testable without a level). */
+    public static boolean isSolarStation(ResourceKey<Level> dimension) {
+        return dimension.equals(DIMENSION);
     }
 
     /** True when every armour slot holds an advanced space suit piece (netherite suit or jet suit). */

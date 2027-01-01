@@ -690,3 +690,19 @@
   `./gradlew checkGameTestPrerequisites --offline` 通过；带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.091s)!`、0 ERROR；
   新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,124,310 字节，sha256
   `3bb035e94123db45ef90aca36cd9963a884f3bab6fad5da2452b5173d10f3861`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+
+### 测试覆盖继续扩展：GameTests 9→21 项（2027-01-01 16:58）
+
+- **新增 12 项世界级 GameTests**（`DysonGameTests`，全部通过）：
+  - 8 个其它多方块结构按蓝图生成并成型：框架组装机、太阳帆组装机、燃料合成塔、高级工程师装配台、拆解机、激光接收器、高级激光接收器、发射矩阵；
+  - `fuelTowerRunsInOverworld`：主世界燃料合成塔填入 1000 mB 液氢 + 1000 mB 液氧 + 戴斯粉 + 100,000 FE 后进度正常推进；
+  - `launchMatrixRefusesInOverworld`：发射矩阵在主世界拒绝接受载荷；
+  - `payloadRidesAcrossMultipleBelts`：载荷连续经过 3 段传送带到达末端（BFS/nextBeltStep）；
+  - `energyPipeTransmitsBetweenHatches`：能量输出仓 → 红石能量管道 → 能量输入仓实际传输能量（源减少、汇增加）。
+- **太阳空间站维度限制**：GameTestServer 只加载原版三个维度（overworld/nether/end），`server.getLevel(SolarStation.DIMENSION)` 为 null，
+  因此燃料塔「温度过高」停机、发射矩阵在空间站部署、跨维度发射台→接收模块货运发射这 3 项无法在 GameTest 中运行；
+  已改为把 `SolarStation.isSolarStation(ResourceKey<Level>)` 抽成纯维度键判断并在 `SelfTest` 覆盖（237 项），其余太阳空间站维度链路仍靠实机验证，并在 README 如实说明。
+- **文档**：README 自动化测试段更新为「237 项纯逻辑自检 + 21 项世界级 GameTests」并逐项列出，注明太阳空间站维度限制；`tools/README.md` 同步。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 237/237）；`./gradlew runGameTestServer --offline` 21/21 通过；
+  带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.051s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar`
+  1,126,953 字节，sha256 `8c29b410699e69956ff5288f36607a4b13e19e5a1ec315d46d531f58aa68d590`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
