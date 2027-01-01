@@ -82,7 +82,7 @@ final class ControllerPersistence {
             c.turntableOutput = (c.turntableAngle / 90) % 4;
         }
         c.turntableInput = tag.contains("TurntableInput") ? Math.floorMod(tag.getInt("TurntableInput"), 4) : 2;
-        c.channel = ControllerBlockEntity.clampChannel(tag.getInt("Channel"));
+        c.channel = com.adastra.dyson.world.ControllerChannels.clamp(tag.getInt("Channel"));
         c.launchMode = LaunchRules.clampMode(tag.getInt("LaunchMode"));
         c.checkCooldown = 0;
         if (tag.contains("Payload")) {

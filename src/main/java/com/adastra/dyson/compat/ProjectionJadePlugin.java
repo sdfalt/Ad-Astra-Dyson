@@ -13,6 +13,7 @@ import com.adastra.dyson.multiblock.MultiblockValidator;
 import com.adastra.dyson.registry.ModComponents;
 import com.adastra.dyson.util.ModEnergyStorage;
 import com.adastra.dyson.world.SolarStation;
+import com.adastra.dyson.world.TurntableRouting;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -113,6 +114,15 @@ public final class ProjectionJadePlugin implements IWailaPlugin {
                     && accessor.getLevel() instanceof ServerLevel serverLevel
                     && SolarStation.isSolarStation(serverLevel)) {
                 data.putBoolean("TooHot", true);
+            }
+            if (kind == MultiblockType.Kind.TURNTABLE && controller.isFormed()
+                    && accessor.getLevel() instanceof ServerLevel turntableLevel) {
+                data.putInt("TurntableInput", controller.turntableInput());
+                data.putInt("TurntableOutput", controller.turntableOutput());
+                data.putInt("TurntableOutputStatus", TurntableRouting.outputSideStatus(turntableLevel, controller));
+                if (TurntableRouting.legacyBeltsOnControllerLayer(turntableLevel, controller)) {
+                    data.putBoolean("TurntableLegacyBelts", true);
+                }
             }
             ModEnergyStorage energy = controller.energy();
             data.putInt("Energy", energy.getEnergyStored());

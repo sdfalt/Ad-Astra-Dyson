@@ -223,6 +223,10 @@ public final class SelfTest {
         check("next mode cycles", LaunchRules.nextMode(0) == 1 && LaunchRules.nextMode(1) == 2
                 && LaunchRules.nextMode(2) == 0);
         check("invalid mode clamped", LaunchRules.clampMode(-1) == 0 && LaunchRules.clampMode(99) == 0);
+        check("mode label keys", LaunchRules.modeLabelKey(0).endsWith(".payload")
+                && LaunchRules.modeLabelKey(1).endsWith(".fuel") && LaunchRules.modeLabelKey(2).endsWith(".both"));
+        check("mode full keys", LaunchRules.modeFullKey(0).endsWith(".full.payload")
+                && LaunchRules.modeFullKey(1).endsWith(".full.fuel") && LaunchRules.modeFullKey(2).endsWith(".full.both"));
         check("frame payload full", LaunchRules.isPayloadFull(1));
         check("no payload not full", !LaunchRules.isPayloadFull(0));
         check("partial sails not full", !LaunchRules.isPayloadFull(-5));
@@ -255,9 +259,9 @@ public final class SelfTest {
         check("controller data layout", GuiLayout.C_DATA_COUNT == 22 && GuiLayout.C_CHANNEL == 17
                 && GuiLayout.C_LAUNCH_MODE == 18 && GuiLayout.C_ANIM_TICKS == 19
                 && GuiLayout.C_INBOUND_CARGO == 20 && GuiLayout.C_INBOUND_FUEL == 21);
-        check("channel clamp", ControllerBlockEntity.clampChannel(-5) == 0
-                && ControllerBlockEntity.clampChannel(1000) == 1000
-                && ControllerBlockEntity.clampChannel(5000) == 1000);
+        check("channel clamp", com.adastra.dyson.world.ControllerChannels.clamp(-5) == 0
+                && com.adastra.dyson.world.ControllerChannels.clamp(1000) == 1000
+                && com.adastra.dyson.world.ControllerChannels.clamp(5000) == 1000);
         check("first free channel starts at 0", ChannelRules.firstFree(1000, v -> false) == 0);
         check("first free channel skips occupied prefix", ChannelRules.firstFree(1000, v -> v <= 2) == 3);
         check("first free channel finds gap", ChannelRules.firstFree(1000, v -> v == 0 || v == 2) == 1);
@@ -382,6 +386,22 @@ public final class SelfTest {
         check("output status no belt", TurntableRouting.outputSideStatusFor(false, false) == 2);
         check("output status outward wins", TurntableRouting.outputSideStatusFor(false, true) == 0);
 
+        // pointsIntoDisc works on plain geometry (client-side output status without the server index).
+        BlockPos discCenter = new BlockPos(0, 70, 0);
+        int discRailY = 71;
+        check("belt pointing into disc", TurntableRouting.pointsIntoDisc(new BlockPos(0, discRailY, -4),
+                Direction.SOUTH, discCenter, discRailY));
+        check("belt pointing away from disc", !TurntableRouting.pointsIntoDisc(new BlockPos(0, discRailY, -4),
+                Direction.NORTH, discCenter, discRailY));
+        check("side belt pointing into disc", TurntableRouting.pointsIntoDisc(new BlockPos(4, discRailY, 0),
+                Direction.WEST, discCenter, discRailY));
+        check("parallel belt does not feed disc", !TurntableRouting.pointsIntoDisc(new BlockPos(4, discRailY, 0),
+                Direction.NORTH, discCenter, discRailY));
+        check("belt on wrong layer does not feed disc", !TurntableRouting.pointsIntoDisc(new BlockPos(0, 70, -4),
+                Direction.SOUTH, discCenter, discRailY));
+        check("distant belt does not feed disc", !TurntableRouting.pointsIntoDisc(new BlockPos(0, discRailY, -6),
+                Direction.SOUTH, discCenter, discRailY));
+
         // Payload rest height: a belt on the rail layer and the disc of a turntable one block
         // below are at exactly the same height (no step between belt and disc).
         int railY = 70;
@@ -414,6 +434,13 @@ public final class SelfTest {
         BlockPos tooFar = new BlockPos(15, 70, 10);
         check("recovery ignores nodes beyond radius 4", PayloadRouting.findRecoveryNode(near, p -> p.equals(tooFar)) == null);
         check("recovery returns null when nothing is near", PayloadRouting.findRecoveryNode(near, p -> false) == null);
+        // Path blocking: a wall between the payload and the candidate rejects the ring candidate.
+        check("recovery blocked by wall", PayloadRouting.findRecoveryNode(near, p -> p.equals(outerRow),
+                p -> p.equals(new BlockPos(12, 70, 10))) == null);
+        check("recovery passes clear path", outerRow.equals(PayloadRouting.findRecoveryNode(near,
+                p -> p.equals(outerRow), p -> p.equals(new BlockPos(12, 71, 10)))));
+        check("recovery adjacent neighbour ignores path",
+                adjacent.equals(PayloadRouting.findRecoveryNode(near, p -> p.equals(adjacent), p -> true)));
     }
 
     // ---- language files ----------------------------------------------------------------------

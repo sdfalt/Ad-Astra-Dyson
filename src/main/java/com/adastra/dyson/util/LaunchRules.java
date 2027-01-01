@@ -28,6 +28,24 @@ public final class LaunchRules {
         return (clampMode(mode) + 1) % MODE_COUNT;
     }
 
+    /** Translatable short name of a launch condition mode (button label). */
+    public static String modeLabelKey(int mode) {
+        return switch (clampMode(mode)) {
+            case MODE_FUEL_FULL -> "gui.ad_astra_dyson.launch_pad.mode.fuel";
+            case MODE_BOTH_FULL -> "gui.ad_astra_dyson.launch_pad.mode.both";
+            default -> "gui.ad_astra_dyson.launch_pad.mode.payload";
+        };
+    }
+
+    /** Translatable full sentence of a launch condition mode (side info panel / tooltips). */
+    public static String modeFullKey(int mode) {
+        return switch (clampMode(mode)) {
+            case MODE_FUEL_FULL -> "gui.ad_astra_dyson.launch_pad.mode.full.fuel";
+            case MODE_BOTH_FULL -> "gui.ad_astra_dyson.launch_pad.mode.full.both";
+            default -> "gui.ad_astra_dyson.launch_pad.mode.full.payload";
+        };
+    }
+
     /** True when the cargo code means a full payload load (1 frame module or 6 solar sails). */
     public static boolean isPayloadFull(int cargoCode) {
         if (cargoCode > 0) {

@@ -404,5 +404,6 @@
   "gui.ad_astra_dyson.turntable.panel.output_empty": "Output side: no belt",
   "gui.ad_astra_dyson.turntable.panel.legacy_layer": "Belts are on the base layer: move the turntable down one block (or raise the belts to the disc layer)",
   "gui.ad_astra_dyson.turntable.panel.rotate_cost": "Turning cost: %s FE / 90°",
-  "gui.ad_astra_dyson.turntable.panel.no_energy": "Not enough energy to turn (needs %s FE)"
+  "gui.ad_astra_dyson.turntable.panel.no_energy": "Not enough energy to turn (needs %s FE)",
+  "jei.ad_astra_dyson.info.current_config": "Current config: vehicle propellant %s mB · cargo fuel %s mB · receiver fuel tank %s mB"
 }

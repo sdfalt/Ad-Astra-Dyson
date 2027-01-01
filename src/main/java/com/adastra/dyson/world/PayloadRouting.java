@@ -166,6 +166,17 @@ public final class PayloadRouting {
      */
     @Nullable
     public static BlockPos findRecoveryNode(BlockPos near, Predicate<BlockPos> isRailNode) {
+        return findRecoveryNode(near, isRailNode, pos -> false);
+    }
+
+    /**
+     * Same as {@link #findRecoveryNode(BlockPos, Predicate)} but ring candidates (radius 2..4)
+     * are only accepted when the straight path from {@code near} to the candidate does not pass
+     * through a blocked cell, so a payload never re-seats through a wall or floor.
+     */
+    @Nullable
+    public static BlockPos findRecoveryNode(BlockPos near, Predicate<BlockPos> isRailNode,
+                                            Predicate<BlockPos> isBlocked) {
         if (isRailNode.test(near)) {
             return near;
         }
@@ -183,14 +194,51 @@ public final class PayloadRouting {
                     }
                     for (int dy : new int[]{0, -1, 1}) {
                         BlockPos candidate = near.offset(dx, dy, dz);
-                        if (isRailNode.test(candidate)) {
-                            return candidate;
+                        if (!isRailNode.test(candidate)) {
+                            continue;
                         }
+                        if (!pathClear(near, candidate, isBlocked)) {
+                            continue;
+                        }
+                        return candidate;
                     }
                 }
             }
         }
         return null;
+    }
+
+    /** Checks the intermediate cells of an axis-aligned X -> Z -> Y path from {@code from} to {@code to}. */
+    private static boolean pathClear(BlockPos from, BlockPos to, Predicate<BlockPos> isBlocked) {
+        int x = from.getX();
+        int y = from.getY();
+        int z = from.getZ();
+        int tx = to.getX();
+        int ty = to.getY();
+        int tz = to.getZ();
+        while (x != tx) {
+            x += Integer.signum(tx - x);
+            if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
+                return false;
+            }
+        }
+        while (z != tz) {
+            z += Integer.signum(tz - z);
+            if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
+                return false;
+            }
+        }
+        while (y != ty) {
+            y += Integer.signum(ty - y);
+            if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isIntermediateEnd(int x, int y, int z, int tx, int ty, int tz) {
+        return x == tx && y == ty && z == tz;
     }
 
     /** Spawns a physical payload module resting on a rail node. Returns null if invalid or occupied. */

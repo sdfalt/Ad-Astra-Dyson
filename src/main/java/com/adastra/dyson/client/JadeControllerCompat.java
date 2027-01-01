@@ -4,6 +4,7 @@ import com.adastra.dyson.AdAstraDyson;
 import com.adastra.dyson.block.ControllerBlock;
 import com.adastra.dyson.block.EnergyPipeBlock;
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
+import com.adastra.dyson.util.LaunchRules;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -76,7 +77,7 @@ public final class JadeControllerCompat {
             }
             if (data.contains("LaunchMode")) {
                 tooltip.add(Component.translatable("message.ad_astra_dyson.launch_pad.mode_set",
-                        Component.translatable(ControllerBlockEntity.launchModeKey(data.getInt("LaunchMode")))));
+                        Component.translatable(LaunchRules.modeLabelKey(data.getInt("LaunchMode")))));
             }
             if (data.contains("Propellant")) {
                 tooltip.add(Component.translatable("gui.ad_astra_dyson.launch_pad.propellant_line",
@@ -103,6 +104,20 @@ public final class JadeControllerCompat {
             }
             if (data.getBoolean("TooHot")) {
                 tooltip.add(Component.translatable("gui.ad_astra_dyson.fuel_tower.too_hot"));
+            }
+            if (data.contains("TurntableInput")) {
+                tooltip.add(Component.translatable("gui.ad_astra_dyson.turntable.line",
+                        Component.translatable("gui.ad_astra_dyson.turntable.side." + data.getInt("TurntableInput")),
+                        Component.translatable("gui.ad_astra_dyson.turntable.side." + data.getInt("TurntableOutput"))));
+                int outputStatus = data.getInt("TurntableOutputStatus");
+                tooltip.add(Component.translatable(outputStatus == 0
+                        ? "gui.ad_astra_dyson.turntable.panel.output_ready"
+                        : outputStatus == 1
+                        ? "gui.ad_astra_dyson.turntable.panel.output_inward"
+                        : "gui.ad_astra_dyson.turntable.panel.output_empty"));
+                if (data.getBoolean("TurntableLegacyBelts")) {
+                    tooltip.add(Component.translatable("gui.ad_astra_dyson.turntable.panel.legacy_layer"));
+                }
             }
             if (!formed && data.contains("Reason") && accessor.getLevel() != null) {
                 RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, accessor.getLevel().registryAccess());

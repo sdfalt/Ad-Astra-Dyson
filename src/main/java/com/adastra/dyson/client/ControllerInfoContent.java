@@ -5,6 +5,7 @@ import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import com.adastra.dyson.menu.GuiLayout;
 import com.adastra.dyson.menu.PackedData;
 import com.adastra.dyson.multiblock.MultiblockType;
+import com.adastra.dyson.util.LaunchRules;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -57,7 +58,7 @@ final class ControllerInfoContent {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("gui.ad_astra_dyson.info_panel.channel", d.get(GuiLayout.C_CHANNEL)));
         if (kind == MultiblockType.Kind.LAUNCH_PAD) {
-            lines.add(Component.translatable(ControllerBlockEntity.launchModeFullKey(d.get(GuiLayout.C_LAUNCH_MODE))));
+            lines.add(Component.translatable(LaunchRules.modeFullKey(d.get(GuiLayout.C_LAUNCH_MODE))));
             lines.add(launchPadPanelLine(d));
             if (d.get(GuiLayout.C_ANIM_TICKS) > 0) {
                 lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.lifting"));

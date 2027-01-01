@@ -2,6 +2,7 @@ package com.adastra.dyson.network;
 
 import com.adastra.dyson.AdAstraDyson;
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
+import com.adastra.dyson.world.ControllerChannels;
 import com.adastra.dyson.multiblock.MultiblockType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -44,8 +45,8 @@ public record SetChannelPayload(BlockPos pos, int channel) implements CustomPack
                     || !controller.supportsChannel()) {
                 return;
             }
-            int clamped = ControllerBlockEntity.clampChannel(payload.channel());
-            ControllerBlockEntity owner = ControllerBlockEntity.findChannelOwner(
+            int clamped = ControllerChannels.clamp(payload.channel());
+            ControllerBlockEntity owner = ControllerChannels.findOwner(
                     player.server, controller.type().kind, clamped, controller);
             if (owner != null && clamped != controller.channel()) {
                 // One channel can only be assigned once per role: another launch pad (or station

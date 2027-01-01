@@ -12,6 +12,7 @@ import com.adastra.dyson.multiblock.MultiblockType;
 import com.adastra.dyson.network.ModNetwork;
 import com.adastra.dyson.network.SetChannelPayload;
 import com.adastra.dyson.registry.ModFluids;
+import com.adastra.dyson.util.LaunchRules;
 import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.TurntableRouting;
@@ -52,9 +53,10 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     /** Channel sent to the server and not yet echoed back by the synced container data (-1 = none). */
     private int pendingChannel = -1;
     private long pendingChannelUntil;
-    /** Turntable side-panel lines cached for the current client game tick (world scans are cheap but not free). */
-    private long turntableInfoTick = Long.MIN_VALUE;
-    private List<Component> turntableInfoCache = List.of();
+    /** Turntable world-derived status (output belts / legacy belts), re-scanned every 5 client ticks. */
+    private long turntableWorldTick = Long.MIN_VALUE;
+    private int cachedTurntableOutputStatus = -1;
+    private boolean cachedTurntableLegacyBelts;
 
     public ControllerScreen(ControllerMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
@@ -361,7 +363,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                 launchModeButton.visible = formed;
                 launchModeButton.active = formed;
                 launchModeButton.setMessage(Component.translatable(
-                        ControllerBlockEntity.launchModeKey(d.get(GuiLayout.C_LAUNCH_MODE))));
+                        LaunchRules.modeLabelKey(d.get(GuiLayout.C_LAUNCH_MODE))));
             }
             syncChannelBox(d.get(GuiLayout.C_CHANNEL));
         }
@@ -375,26 +377,22 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     private List<Component> infoPanelLines(PackedData.View d) {
         if (kind == MultiblockType.Kind.TURNTABLE) {
             long gameTime = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : Long.MIN_VALUE;
-            if (gameTime != Long.MIN_VALUE && gameTime == turntableInfoTick && !turntableInfoCache.isEmpty()) {
-                return turntableInfoCache;
-            }
-            int outputStatus = -1;
-            boolean legacyBelts = false;
-            if (minecraft != null && minecraft.level != null
-                    && minecraft.level.getBlockEntity(menu.pos()) instanceof ControllerBlockEntity be
-                    && be.type().kind == MultiblockType.Kind.TURNTABLE) {
-                outputStatus = TurntableRouting.outputSideStatus(minecraft.level, be);
-                legacyBelts = TurntableRouting.legacyBeltsOnControllerLayer(minecraft.level, be);
+            if (gameTime != Long.MIN_VALUE && (turntableWorldTick == Long.MIN_VALUE || gameTime < turntableWorldTick
+                    || gameTime - turntableWorldTick >= 5)) {
+                turntableWorldTick = gameTime;
+                cachedTurntableOutputStatus = -1;
+                cachedTurntableLegacyBelts = false;
+                if (minecraft != null && minecraft.level != null
+                        && minecraft.level.getBlockEntity(menu.pos()) instanceof ControllerBlockEntity be
+                        && be.type().kind == MultiblockType.Kind.TURNTABLE) {
+                    cachedTurntableOutputStatus = TurntableRouting.outputSideStatus(minecraft.level, be);
+                    cachedTurntableLegacyBelts = TurntableRouting.legacyBeltsOnControllerLayer(minecraft.level, be);
+                }
             }
             int rotateCost = ControllerBlockEntity.rotateCost(1);
             boolean hasEnergy = d.get(GuiLayout.C_ENERGY) >= rotateCost;
-            List<Component> lines = ControllerInfoContent.turntableInfoLines(d, outputStatus, legacyBelts,
+            return ControllerInfoContent.turntableInfoLines(d, cachedTurntableOutputStatus, cachedTurntableLegacyBelts,
                     hasEnergy, rotateCost);
-            if (gameTime != Long.MIN_VALUE) {
-                turntableInfoTick = gameTime;
-                turntableInfoCache = lines;
-            }
-            return lines;
         }
         return ControllerInfoContent.infoPanelLines(kind, d, menu.getSlot(0).getItem());
     }

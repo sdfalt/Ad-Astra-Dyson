@@ -231,6 +231,25 @@ public final class TurntableRouting {
     }
 
     /**
+     * Pure geometry: true when a belt at {@code rail} travelling in {@code beltFacing} steps onto
+     * a cell of the 7x7 disc footprint on {@code railY} (centre at {@code center} on the base
+     * layer). Works on both client and server without the server-side controller index, so the
+     * turntable GUI can evaluate the output side status locally.
+     */
+    public static boolean pointsIntoDisc(BlockPos rail, Direction beltFacing, BlockPos center, int railY) {
+        if (rail.getY() != railY) {
+            return false;
+        }
+        BlockPos next = rail.relative(beltFacing);
+        if (next.getY() != railY) {
+            return false;
+        }
+        int dx = next.getX() - center.getX();
+        int dz = next.getZ() - center.getZ();
+        return Math.abs(dx) <= RIM_DISTANCE && Math.abs(dz) <= RIM_DISTANCE;
+    }
+
+    /**
      * True when the belt at {@code rail} points into the given turntable, i.e. its travel
      * direction steps onto a disc footprint cell. Belt-to-turntable connections require this so a
      * belt running parallel to the disc edge never feeds it.
@@ -240,11 +259,8 @@ public final class TurntableRouting {
         if (!(state.getBlock() instanceof HeavyRailBlock) || !state.hasProperty(HeavyRailBlock.FACING)) {
             return false;
         }
-        BlockPos next = rail.relative(state.getValue(HeavyRailBlock.FACING));
-        if (next.getY() != turntableRailY(turntable)) {
-            return false;
-        }
-        return ControllerBlockEntity.turntableContaining(level, next) == turntable;
+        return pointsIntoDisc(rail, state.getValue(HeavyRailBlock.FACING), turntable.turntableCenter(),
+                turntableRailY(turntable));
     }
 
     /**

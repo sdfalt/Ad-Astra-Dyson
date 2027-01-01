@@ -75,9 +75,9 @@ public final class SpaceStationHelper {
         if (fuel < cost) {
             return LaunchResult.NO_FUEL;
         }
-        ControllerBlockEntity receiver = ControllerBlockEntity.findStationReceiver(station, channel);
+        ControllerBlockEntity receiver = ControllerChannels.findStationReceiver(station, channel);
         if (receiver == null) {
-            return ControllerBlockEntity.hasStationReceiver(station)
+            return ControllerChannels.hasStationReceiver(station)
                     ? LaunchResult.NO_RECEIVER_CHANNEL : LaunchResult.NO_RECEIVER;
         }
         if (cargoFuel > 0 && receiver.fuelSpace() <= 0) {
@@ -99,7 +99,7 @@ public final class SpaceStationHelper {
             return result;
         }
         ServerLevel station = level.getServer().getLevel(STATION);
-        ControllerBlockEntity receiver = station == null ? null : ControllerBlockEntity.findStationReceiver(station, channel);
+        ControllerBlockEntity receiver = station == null ? null : ControllerChannels.findStationReceiver(station, channel);
         if (receiver == null) {
             return LaunchResult.NO_RECEIVER;
         }

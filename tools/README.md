@@ -45,8 +45,10 @@
   由 `TurntableLogic` 每 5 tick 维护，实体名语言键 `entity.ad_astra_dyson.turntable_collision`）、
   `world/TurntableRouting`（转台几何/连通/旧层检测，从 `PayloadRouting` 拆出）、`world/ControllerChannels`（频道限幅/占用者/接收模块查找，
   从 `ControllerBlockEntity` 拆出）、`blockentity/ControllerPersistence`（控制器 NBT 存取，从 `ControllerBlockEntity` 拆出）、
+  `blockentity/ControllerInteraction`（载荷装货/接受/部署与右键交互，从 `ControllerBlockEntity` 拆出）、
   `entity/PayloadHints`（载荷卡住原因提示，从 `PayloadModuleEntity` 拆出）、`PayloadRouting.findRecoveryNode`（载荷失去轨道节点后的恢复搜索，
-  纯 `Predicate<BlockPos>` 形式可自检）、
+  纯 `Predicate<BlockPos>` 形式可自检，三参重载带路径阻挡检查）、`util/LaunchRules.modeLabelKey/modeFullKey`（发射条件模式语言键）、
+  `TurntableRouting.pointsIntoDisc`（客户端/服务端通用的传送带是否指向圆盘纯几何判定，不依赖服务端索引）、
   `client/ControllerInfoPanel`（控制器界面旁的信息框，宽 128 px、内边距/行高/换行宽度与摆放位置 `infoPanelX/Y` 定义在 `GuiLayout.INFO_PANEL_*`，
   窗口过窄时先放右侧、再放左侧、最后夹回屏幕内）、`client/ControllerInfoContent`（侧边信息框文字、载荷槽 tooltip、状态行完整提示）、
   `blockentity/ControllerGuiData`（控制器 `containerData()` 与按 kind 的 aux 数值）、
@@ -61,7 +63,10 @@
   旧摆放（底座与传送带同层）由 `TurntableRouting.legacyBeltsOnControllerLayer` 检测，并在转台侧边信息框显示红色警告；
   转台节点仍是控制器方块本身（底座层），`PayloadRouting.nodeSurface` 映射到圆盘表面（轨道层 `+ RAIL_TOP`）。
   纯几何函数（无世界依赖，`SelfTest` 覆盖）：`sideDirection(facing, side)`、`sideRailOffset`、`outerRowOffsets`、`entrySideFor`、`rimSideFor`、
-  `outputSideStatusFor`、`turntableSurfaceOffset`；改判定规则时同步更新自检。
+  `outputSideStatusFor`、`pointsIntoDisc`、`turntableSurfaceOffset`；改判定规则时同步更新自检。
+  Jade 转台信息（`ProjectionJadePlugin.ControllerDataProvider` → `JadeControllerCompat`）：服务端写入 `TurntableInput`/`TurntableOutput`/
+  `TurntableOutputStatus`/`TurntableLegacyBelts`，客户端显示输入→输出、输出侧状态与旧层警告。
+  JEI 信息页末尾的实时配置行由 `IntegrationContent.infoComponents` 追加 `jei.ad_astra_dyson.info.current_config`（读取 `Config` 当前值）。
 - **控制器侧边信息框**：`ControllerScreen.infoPanelArea()` 现在对发射台、空间站接收模块**和磁悬浮转台**都返回区域（转台行由
   `ControllerInfoContent.turntableInfoLines` 生成：输入/输出侧、输出侧传送带状态、旧层警告、转向耗能与能量是否足够），
   JEI 排除区域因此对转台界面同样生效。

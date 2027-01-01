@@ -184,7 +184,11 @@ public class PayloadModuleEntity extends Entity {
             // at, next to, or up to 4 cells away from its current position (e.g. the outer belt row
             // of a broken turntable) so it never stays frozen and blocking forever.
             BlockPos recovered = PayloadRouting.findRecoveryNode(blockPosition(),
-                    candidate -> PayloadRouting.isRailNode(level, candidate));
+                    candidate -> PayloadRouting.isRailNode(level, candidate),
+                    candidate -> {
+                        var state = level.getBlockState(candidate);
+                        return !state.isAir() && state.isSolidRender(level, candidate);
+                    });
             if (recovered == null) {
                 return;
             }

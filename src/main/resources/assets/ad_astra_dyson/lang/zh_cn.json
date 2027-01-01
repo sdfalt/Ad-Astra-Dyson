@@ -404,5 +404,6 @@
   "gui.ad_astra_dyson.turntable.panel.output_empty": "输出侧：没有传送带",
   "gui.ad_astra_dyson.turntable.panel.legacy_layer": "传送带与底座同层：请把转台整体下移一格（或把传送带抬到圆盘层）",
   "gui.ad_astra_dyson.turntable.panel.rotate_cost": "转向耗能：%s FE / 90°",
-  "gui.ad_astra_dyson.turntable.panel.no_energy": "能量不足，无法转向（需要 %s FE）"
+  "gui.ad_astra_dyson.turntable.panel.no_energy": "能量不足，无法转向（需要 %s FE）",
+  "jei.ad_astra_dyson.info.current_config": "当前配置：火箭推进剂 %s mB · 货运燃料 %s mB · 接收模块燃料罐 %s mB"
 }

@@ -1,6 +1,7 @@
 package com.adastra.dyson.compat;
 
 import com.adastra.dyson.AdAstraDyson;
+import com.adastra.dyson.Config;
 import com.adastra.dyson.block.HatchBlock;
 import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.multiblock.MultiblockBlueprint;
@@ -221,6 +222,13 @@ public final class IntegrationContent {
         MultiblockType type = typeFor(entry.item());
         if (type != null) {
             components.add(structureRequirements(type));
+            if (type.kind == MultiblockType.Kind.LAUNCH_PAD
+                    || type.kind == MultiblockType.Kind.STATION_RECEIVER) {
+                // Show the live config values instead of only the default numbers in the text above.
+                components.add(Component.translatable("jei.ad_astra_dyson.info.current_config",
+                        Config.ROCKET_FUEL_CAPACITY.get(), Config.ROCKET_CARGO_FUEL_CAPACITY.get(),
+                        Config.STATION_FUEL_CAPACITY.get()));
+            }
         }
         return components;
     }

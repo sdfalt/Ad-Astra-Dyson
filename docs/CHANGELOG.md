@@ -559,3 +559,28 @@
 - **验证**：`./gradlew build --offline` 通过（`selfTest` 220/220）；带 4 前置的 `./gradlew runServer --offline` 冒烟
   `Done (2.084s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,087,608 字节，sha256
   `4b92f4b5051f1d2cd175c5e365d463a0ec5796aea4c5a80da1358a43cf53e009`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+
+### P1+P2+P3：客户端输出侧判定修复、Jade 转台信息、恢复阻挡、交互拆分（2027-01-01 14:10）
+
+- **P1-1 客户端转台输出侧误判修复**：`TurntableRouting.pointsIntoDisc(rail, beltFacing, center, railY)` 纯几何判断传送带前方一格是否落在圆盘 7×7 footprint 内，
+  `railPointsInto` 改用它（不再依赖只在服务端填充的 `ControllerIndex`）；客户端侧边信息框现在能正确区分「传送带就绪 / 箭头朝内无法出料 / 没有传送带」。
+- **P1-2 Jade 转台信息**：`ProjectionJadePlugin.ControllerDataProvider` 为已成型转台写入 `TurntableInput`/`TurntableOutput`/`TurntableOutputStatus`/`TurntableLegacyBelts`，
+  `JadeControllerCompat` 显示「输入 → 输出」「输出侧：传送带就绪 / 箭头朝内无法出料 / 没有传送带」与旧层警告。
+- **P1-3 恢复搜索阻挡检查**：`PayloadRouting.findRecoveryNode(near, isRail, isBlocked)` 三参重载按 X→Z→Y 路径检查中间格，
+  `PayloadModuleEntity` 传入 `isSolidRender` 判定，载荷不会隔墙/穿地板吸附到 4 格外的轨道节点；邻格（含上下）仍直接接受。
+- **P1-4 碰撞板破坏场景**：逻辑不变（实体每 tick 校验成型/控制器缺失即自删），待实机拆一次转台确认；本轮未新增自动化。
+- **P2 清理**：删除 `ControllerBlockEntity` 的 `clampChannel`/`findChannelOwner`/`findStationReceiver`/`hasStationReceiver` 静态委托，
+  调用方（`SetChannelPayload`、`SpaceStationHelper`、`ControllerPersistence`、`SelfTest`、`validate`/`setChannel`）改用 `ControllerChannels`；
+  `launchModeKey`/`launchModeFullKey` 迁到 `LaunchRules.modeLabelKey/modeFullKey`，客户端/Jade 同步更新；
+  JEI 信息页末尾追加实时配置行 `jei.ad_astra_dyson.info.current_config`（`IntegrationContent.infoComponents` 读取 `Config` 当前值，中英各 407 键）；
+  `ControllerScreen` 转台面板的世界状态（输出侧/旧层）改为每 5 游戏刻重扫一次，不再每 tick 扫方块。
+- **P3 拆分**：新增 `blockentity/ControllerInteraction`（203 行）：`canLoadIntoRocket`、`onLaunchPadCargoLoaded`、`getPayload/setPayload`、
+  `canAcceptPayload`、`acceptPayload`、`onPlayerUseItem` 从 `ControllerBlockEntity` 迁出（后者 1244→1058 行），BE 保留同名方法委托；
+  `validate` 改包内可见供交互逻辑调用。
+- **自检 220→231 项**：新增 `pointsIntoDisc` 6 项（指向圆盘/背离/侧向指向/平行/错层/过远）、恢复路径阻挡 3 项（墙阻挡/路径畅通/邻格不受阻）、
+  `LaunchRules` 模式短名/完整句语言键 2 项。
+- **gametest 说明**：离线 ModDevGradle 仍未配置 `gameTestServer` 与结构模板，本轮未引入世界级自动测试；真实世界连通/旧层提示/恢复落点仍靠实机验证。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 231/231）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.305s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,091,369 字节，sha256
+  `56e66c16669565e5dcc78e65e9f84026b4bb006d2deb49ac118e416557d3365c`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+  转台 Jade 新行与客户端输出侧状态、碰撞板破坏场景待玩家客户端确认。

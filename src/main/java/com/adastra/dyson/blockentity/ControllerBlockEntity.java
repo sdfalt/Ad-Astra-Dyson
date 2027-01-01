@@ -295,14 +295,9 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return channel;
     }
 
-    /** Clamps a channel value to the valid 0..{@link #CHANNEL_MAX} range. */
-    public static int clampChannel(int value) {
-        return ControllerChannels.clamp(value);
-    }
-
     /** Sets the cargo channel, clamped to 0..{@link #CHANNEL_MAX}; returns true when it changed. */
     public boolean setChannel(int value) {
-        int clamped = clampChannel(value);
+        int clamped = ControllerChannels.clamp(value);
         if (!supportsChannel() || clamped == channel) {
             return false;
         }
@@ -310,13 +305,6 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         setChanged();
         syncToClient();
         return true;
-    }
-
-    /** Finds another formed controller of the same kind already using {@code channel} (see {@link ControllerChannels}). */
-    @Nullable
-    public static ControllerBlockEntity findChannelOwner(MinecraftServer server, MultiblockType.Kind kind,
-                                                         int channel, @Nullable ControllerBlockEntity except) {
-        return ControllerChannels.findOwner(server, kind, channel, except);
     }
 
     /** Launch condition mode of a launch pad (see {@link LaunchRules}). */
@@ -333,26 +321,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         setChanged();
         syncToClient();
         player.displayClientMessage(Component.translatable("message.ad_astra_dyson.launch_pad.mode_set",
-                Component.translatable(launchModeKey(launchMode))), true);
+                Component.translatable(LaunchRules.modeLabelKey(launchMode))), true);
         return true;
-    }
-
-    /** Translatable short name of a launch condition mode (button label). */
-    public static String launchModeKey(int mode) {
-        return switch (LaunchRules.clampMode(mode)) {
-            case LaunchRules.MODE_FUEL_FULL -> "gui.ad_astra_dyson.launch_pad.mode.fuel";
-            case LaunchRules.MODE_BOTH_FULL -> "gui.ad_astra_dyson.launch_pad.mode.both";
-            default -> "gui.ad_astra_dyson.launch_pad.mode.payload";
-        };
-    }
-
-    /** Translatable full sentence of a launch condition mode (side info panel / tooltips). */
-    public static String launchModeFullKey(int mode) {
-        return switch (LaunchRules.clampMode(mode)) {
-            case LaunchRules.MODE_FUEL_FULL -> "gui.ad_astra_dyson.launch_pad.mode.full.fuel";
-            case LaunchRules.MODE_BOTH_FULL -> "gui.ad_astra_dyson.launch_pad.mode.full.both";
-            default -> "gui.ad_astra_dyson.launch_pad.mode.full.payload";
-        };
     }
 
     /** Pulls {@code fluid} from this controller's fluid input hatches into {@code target}. */
@@ -625,17 +595,6 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         }
     }
 
-    /** First formed space station receiver on {@code channel} (see {@link ControllerChannels}). */
-    @Nullable
-    public static ControllerBlockEntity findStationReceiver(ServerLevel station, int channel) {
-        return ControllerChannels.findStationReceiver(station, channel);
-    }
-
-    /** True when the given level has at least one formed space station receiver on any channel. */
-    public static boolean hasStationReceiver(ServerLevel station) {
-        return ControllerChannels.hasStationReceiver(station);
-    }
-
     /** Free cargo-fuel capacity of a station receiver (tank space minus fuel still queued for unloading). */
     public int fuelSpace() {
         if (fuelTank == null) {
@@ -709,120 +668,30 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return type.kind == MultiblockType.Kind.LAUNCH_PAD ? rocket.getStackInSlot(0) : ItemStack.EMPTY;
     }
 
-    /**
-     * True when the docked launch vehicle can take one more payload module of the given kind:
-     * a single orbital frame module, or up to {@link PayloadModules#ROCKET_MAX_SAILS} solar sails
-     * (never mixed).
-     */
+    /** True when the docked launch vehicle can take one more module (see {@link ControllerInteraction}). */
     public boolean canLoadIntoRocket(ItemStack module) {
-        if (type.kind != MultiblockType.Kind.LAUNCH_PAD) {
-            return false;
-        }
-        int moduleType = PayloadModules.typeOf(module);
-        if (moduleType < 0) {
-            return false;
-        }
-        ItemStack docked = rocket.getStackInSlot(0);
-        if (docked.isEmpty() || !docked.is(ModRegistry.LAUNCH_VEHICLE.get())) {
-            return false;
-        }
-        int cargo = docked.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
-        if (moduleType == PayloadModules.FRAME) {
-            return cargo == 0;
-        }
-        return cargo <= 0 && -cargo < PayloadModules.ROCKET_MAX_SAILS;
-    }
-
-    /** A newly loaded payload module restarts the pad countdown so all arriving modules make the flight. */
-    private void onLaunchPadCargoLoaded() {
-        LaunchPadLogic.restartCountdown(this);
+        return ControllerInteraction.canLoadIntoRocket(this, module);
     }
 
     // ---- payload ---------------------------------------------------------------------
     @Override
     public ItemStack getPayload() {
-        return payload.getStackInSlot(0);
+        return ControllerInteraction.getPayload(this);
     }
 
     @Override
     public void setPayload(ItemStack stack) {
-        payload.setStackInSlot(0, stack);
+        ControllerInteraction.setPayload(this, stack);
     }
 
     @Override
     public boolean canAcceptPayload(ItemStack stack) {
-        if (!PayloadHolder.isPayload(stack)) {
-            return false;
-        }
-        if (type.kind == MultiblockType.Kind.STATION_RECEIVER) {
-            return payload.getStackInSlot(0).isEmpty();
-        }
-        if (type.kind == MultiblockType.Kind.TURNTABLE) {
-            return false;
-        }
-        if (type.kind == MultiblockType.Kind.LAUNCH_PAD) {
-            // The launch pad loads conveyor payload modules straight into the docked launch vehicle.
-            return formed && canLoadIntoRocket(stack);
-        }
-        if (type.kind == MultiblockType.Kind.DECONSTRUCTOR) {
-            return payload.getStackInSlot(0).isEmpty();
-        }
-        if (type.kind == MultiblockType.Kind.LAUNCH_MATRIX) {
-            if (!formed || !(level instanceof ServerLevel serverLevel)) {
-                return false;
-            }
-            // The launch matrix is a space station structure (design table, section "空间站"): it fires
-            // payloads diagonally at the sun, so it only works in the solar station dimension.
-            if (!SolarStation.isSolarStation(serverLevel)) {
-                return false;
-            }
-            return energy.getEnergyStored() >= LAUNCH_ENERGY
-                    && hasLaunchFuel()
-                    && DysonRingData.get(serverLevel).canAcceptPayload(stack);
-        }
-        return payload.getStackInSlot(0).isEmpty();
+        return ControllerInteraction.canAcceptPayload(this, stack);
     }
 
     /** Consumes up to one payload module. Returns the remainder. */
     public ItemStack acceptPayload(ItemStack stack) {
-        if (!canAcceptPayload(stack)) {
-            return stack;
-        }
-        if (type.kind == MultiblockType.Kind.LAUNCH_PAD) {
-            if (!(level instanceof ServerLevel)) {
-                return stack;
-            }
-            if (!canLoadIntoRocket(stack)) {
-                return stack;
-            }
-            ItemStack docked = rocket.getStackInSlot(0);
-            int cargo = docked.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
-            int moduleType = PayloadModules.typeOf(stack);
-            int next = moduleType == PayloadModules.FRAME ? 1 : cargo - 1;
-            docked.set(ModComponents.ROCKET_CARGO.get(), next);
-            rocket.setStackInSlot(0, docked);
-            onLaunchPadCargoLoaded();
-            return stack.copyWithCount(stack.getCount() - 1);
-        }
-        if (type.kind == MultiblockType.Kind.LAUNCH_MATRIX) {
-            if (!(level instanceof ServerLevel serverLevel)) {
-                return stack;
-            }
-            int fuelCost = launchFuelCost();
-            if (DysonRingData.get(serverLevel).acceptPayload(stack)) {
-                energy.extractInternal(LAUNCH_ENERGY, false);
-                if (fuelCost > 0 && fuelTank != null) {
-                    fuelTank.drain(fuelCost, IFluidHandler.FluidAction.EXECUTE);
-                }
-                ControllerEffects.launchMatrixDeploy(this, serverLevel);
-                setChanged();
-                return stack.copyWithCount(stack.getCount() - 1);
-            }
-            return stack;
-        }
-        ItemStack single = stack.copyWithCount(1);
-        payload.setStackInSlot(0, single);
-        return stack.copyWithCount(stack.getCount() - 1);
+        return ControllerInteraction.acceptPayload(this, stack);
     }
 
     /** FE cost of one launch matrix deployment. */
@@ -848,7 +717,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     }
 
     // ---- structure validation -----------------------------------------------------------
-    private void validate(ServerLevel level) {
+    void validate(ServerLevel level) {
         Direction facing = getBlockState().getValue(ControllerBlock.FACING);
         MultiblockValidator.Match match = MultiblockValidator.validate(level, worldPosition, facing, type);
         boolean wasFormed = formed;
@@ -862,10 +731,10 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         // loaded/older save has a duplicate channel), start from 0 and pick the lowest channel that
         // is not occupied by another formed controller of the same kind.
         if (formed && supportsChannel()) {
-            boolean conflict = findChannelOwner(level.getServer(), type.kind, channel, this) != null;
+            boolean conflict = ControllerChannels.findOwner(level.getServer(), type.kind, channel, this) != null;
             int previousChannel = channel;
             int assigned = ChannelRules.assignOnFormation(previousChannel, wasFormed, conflict, CHANNEL_MAX,
-                    value -> findChannelOwner(level.getServer(), type.kind, value, this) != null);
+                    value -> ControllerChannels.findOwner(level.getServer(), type.kind, value, this) != null);
             if (assigned != previousChannel) {
                 channel = assigned;
                 changed = true;
@@ -1118,64 +987,9 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     }
 
     // ---- player interaction ---------------------------------------------------------------
-    /**
-     * Quick right-click handling with a non-empty hand. The station receiving module accepts a
-     * held payload module (it feeds the module onto the conveyor) and the launch pad accepts a
-     * held launch vehicle; every other controller opens its GUI. The launch matrix and
-     * deconstructor take modules only as conveyor entities.
-     */
+    /** Quick right-click handling with a held item (see {@link ControllerInteraction}). */
     public boolean onPlayerUseItem(ServerPlayer player, ItemStack held) {
-        if (held.isEmpty() || !(level instanceof ServerLevel serverLevel)) {
-            return false;
-        }
-        validate(serverLevel);
-        if (type.kind == MultiblockType.Kind.STATION_RECEIVER && PayloadHolder.isPayload(held)) {
-            if (payload.getStackInSlot(0).isEmpty()) {
-                payload.setStackInSlot(0, held.copyWithCount(1));
-                held.shrink(1);
-                player.displayClientMessage(Component.translatable("message.ad_astra_dyson.station.stored"), true);
-            } else {
-                player.displayClientMessage(Component.translatable("message.ad_astra_dyson.station.full"), true);
-            }
-            return true;
-        }
-        if (type.kind == MultiblockType.Kind.LAUNCH_PAD && held.is(ModRegistry.LAUNCH_VEHICLE.get())) {
-            if (rocket.getStackInSlot(0).isEmpty()) {
-                rocket.setStackInSlot(0, held.copyWithCount(1));
-                held.shrink(1);
-                player.displayClientMessage(Component.translatable("message.ad_astra_dyson.launch_pad.stored"), true);
-            } else {
-                player.displayClientMessage(Component.translatable("message.ad_astra_dyson.launch_pad.full"), true);
-            }
-            return true;
-        }
-        if (type.kind == MultiblockType.Kind.LAUNCH_PAD && PayloadModules.typeOf(held) >= 0) {
-            if (!formed) {
-                return false;
-            }
-            if (rocket.getStackInSlot(0).isEmpty()) {
-                player.displayClientMessage(Component.translatable("message.ad_astra_dyson.launch_pad.no_rocket"), true);
-                return true;
-            }
-            if (!canLoadIntoRocket(held)) {
-                player.displayClientMessage(Component.translatable("message.ad_astra_dyson.rocket.cargo_full"), true);
-                return true;
-            }
-            int moduleType = PayloadModules.typeOf(held);
-            ItemStack module = held.copyWithCount(1);
-            if (!acceptPayload(module).isEmpty()) {
-                player.displayClientMessage(Component.translatable("message.ad_astra_dyson.rocket.cargo_full"), true);
-                return true;
-            }
-            held.shrink(1);
-            int code = launchPadRocket().getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
-            int loaded = moduleType == PayloadModules.FRAME ? 1 : -code;
-            int max = moduleType == PayloadModules.FRAME ? PayloadModules.ROCKET_MAX_FRAMES : PayloadModules.ROCKET_MAX_SAILS;
-            player.displayClientMessage(Component.translatable("message.ad_astra_dyson.rocket.loaded",
-                    module.getHoverName(), loaded, max), true);
-            return true;
-        }
-        return false;
+        return ControllerInteraction.onPlayerUseItem(this, player, held);
     }
 
     /** Validates the structure, pushes the current reason to the player and opens the GUI. */
