@@ -4,6 +4,7 @@ import com.adastra.dyson.Config;
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import com.adastra.dyson.registry.ModComponents;
 import com.adastra.dyson.util.PayloadModules;
+import com.adastra.dyson.util.ReceiverFuelRules;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -111,7 +112,7 @@ public final class SpaceStationHelper {
         if (cargoFuel > 0) {
             // Deliver what fits into the receiver's cargo-fuel tank; any excess stays in the vehicle
             // and is flown again on a later launch.
-            int delivered = Math.min(cargoFuel, receiver.fuelSpace());
+            int delivered = ReceiverFuelRules.deliverable(cargoFuel, receiver.fuelSpace());
             if (delivered > 0) {
                 receiver.enqueueRocketFuel(delivered);
                 rocket.set(ModComponents.ROCKET_CARGO_FUEL.get(), cargoFuel - delivered);

@@ -3,6 +3,7 @@ package com.adastra.dyson.client;
 import com.adastra.dyson.AdAstraDyson;
 import com.adastra.dyson.block.ControllerBlock;
 import com.adastra.dyson.block.EnergyPipeBlock;
+import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -72,6 +73,36 @@ public final class JadeControllerCompat {
                     : "jade.ad_astra_dyson.controller.unformed"));
             if (data.contains("Channel")) {
                 tooltip.add(Component.translatable("jade.ad_astra_dyson.controller.channel", data.getInt("Channel")));
+            }
+            if (data.contains("LaunchMode")) {
+                tooltip.add(Component.translatable("message.ad_astra_dyson.launch_pad.mode_set",
+                        Component.translatable(ControllerBlockEntity.launchModeKey(data.getInt("LaunchMode")))));
+            }
+            if (data.contains("Propellant")) {
+                tooltip.add(Component.translatable("gui.ad_astra_dyson.launch_pad.propellant_line",
+                        GuiRenderHelper.exact(data.getInt("Propellant")),
+                        GuiRenderHelper.exact(data.getInt("PropellantCap"))));
+            }
+            if (data.contains("CargoFuel")) {
+                tooltip.add(Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_fuel_line",
+                        GuiRenderHelper.exact(data.getInt("CargoFuel")),
+                        GuiRenderHelper.exact(data.getInt("CargoFuelCap"))));
+            }
+            if (data.contains("Fuel")) {
+                tooltip.add(Component.translatable("gui.ad_astra_dyson.station.fuel_line",
+                        GuiRenderHelper.exact(data.getInt("Fuel")),
+                        GuiRenderHelper.exact(data.getInt("FuelCap"))));
+            }
+            if (data.contains("InboundCargo")) {
+                tooltip.add(Component.translatable("jade.ad_astra_dyson.controller.inbound_cargo",
+                        data.getInt("InboundCargo")));
+            }
+            if (data.contains("InboundFuel")) {
+                tooltip.add(Component.translatable("jade.ad_astra_dyson.controller.inbound_fuel",
+                        GuiRenderHelper.exact(data.getInt("InboundFuel"))));
+            }
+            if (data.getBoolean("TooHot")) {
+                tooltip.add(Component.translatable("gui.ad_astra_dyson.fuel_tower.too_hot"));
             }
             if (!formed && data.contains("Reason") && accessor.getLevel() != null) {
                 RegistryOps<Tag> ops = RegistryOps.create(NbtOps.INSTANCE, accessor.getLevel().registryAccess());

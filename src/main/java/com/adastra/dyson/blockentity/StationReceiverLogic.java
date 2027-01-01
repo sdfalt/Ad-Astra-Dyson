@@ -4,6 +4,7 @@ import com.adastra.dyson.block.HeavyRailBlock;
 import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.util.PayloadHolder;
+import com.adastra.dyson.util.ReceiverFuelRules;
 import com.adastra.dyson.world.PayloadRouting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -42,9 +43,9 @@ final class StationReceiverLogic implements ControllerLogic {
                 || ControllerBlockEntity.ARRIVAL_ANIMATION_TICKS - controller.arrivalTicks
                 >= ControllerBlockEntity.ARRIVAL_DESCENT_TICKS;
         if (cargoReady && controller.inboundFuel > 0 && controller.fuelTank != null) {
-            int space = controller.fuelTank.getSpace();
-            if (space > 0) {
-                int transfer = Math.min(controller.inboundFuel, space);
+            int transfer = ReceiverFuelRules.unloadAmount(controller.inboundFuel,
+                    controller.fuelTank.getFluidAmount(), controller.fuelTank.getCapacity());
+            if (transfer > 0) {
                 controller.fuelTank.fill(new FluidStack(ModFluids.ROCKET_FUEL.source(), transfer),
                         IFluidHandler.FluidAction.EXECUTE);
                 controller.inboundFuel -= transfer;

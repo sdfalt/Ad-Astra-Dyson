@@ -24,7 +24,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -250,8 +249,10 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                 int status = d.get(GuiLayout.C_AUX5);
                 int color = status == 1 ? GuiRenderHelper.COLOR_GOOD
                         : (status == 0 || status == 2 ? GuiRenderHelper.COLOR_DIM : GuiRenderHelper.COLOR_WARN);
-                // The side info panel shows the full status; the panel line is clipped to its width.
-                g.drawString(font, font.plainSubstrByWidth(launchPadStatusLine(status, d).getString(), width),
+                // The side info panel shows the full status; the panel line is clipped to its width
+                // (hovering the row shows the complete text).
+                g.drawString(font, font.plainSubstrByWidth(
+                                ControllerInfoContent.launchPadPanelLine(d).getString(), width),
                         x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y, color, false);
             }
         } else if (kind == MultiblockType.Kind.LASER_RECEIVER || kind == MultiblockType.Kind.ADVANCED_LASER_RECEIVER) {
@@ -335,27 +336,6 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
         }
     }
 
-    /** Status line of the launch pad GUI when no countdown is running. */
-    private static Component launchPadStatusLine(int status, PackedData.View d) {
-        return switch (status) {
-            case 1 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.ready");
-            case 2 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_cargo");
-            case 3 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.wrong_dimension");
-            case 4 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_station");
-            case 5 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_fuel",
-                    GuiRenderHelper.shortNumber(d.get(GuiLayout.C_AUX2)),
-                    GuiRenderHelper.shortNumber(d.get(GuiLayout.C_AUX4)));
-            case 6 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_receiver");
-            case 7 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.no_receiver_channel",
-                    d.get(GuiLayout.C_CHANNEL));
-            case 8 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.receiver_fuel_full");
-            case 9 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.wait_payload_full");
-            case 10 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.wait_fuel_full");
-            case 11 -> Component.translatable("gui.ad_astra_dyson.launch_pad.status.wait_both_full");
-            default -> Component.translatable("gui.ad_astra_dyson.line.idle");
-        };
-    }
-
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         if (channelBox != null) {
@@ -386,37 +366,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
 
     /** Lines shown in the side information box next to the GUI. */
     private List<Component> infoPanelLines(PackedData.View d) {
-        List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable("gui.ad_astra_dyson.info_panel.channel", d.get(GuiLayout.C_CHANNEL)));
-        if (kind == MultiblockType.Kind.LAUNCH_PAD) {
-            lines.add(Component.translatable(ControllerBlockEntity.launchModeFullKey(d.get(GuiLayout.C_LAUNCH_MODE))));
-            int maxProgress = d.get(GuiLayout.C_MAX_PROGRESS);
-            if (maxProgress > 1) {
-                lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.countdown",
-                        d.get(GuiLayout.C_PROGRESS), maxProgress));
-            } else {
-                lines.add(launchPadStatusLine(d.get(GuiLayout.C_AUX5), d));
-            }
-            if (d.get(GuiLayout.C_AUX1) == 0) {
-                lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.empty"));
-            } else {
-                lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.propellant_line",
-                        GuiRenderHelper.exact(d.get(GuiLayout.C_AUX2)),
-                        GuiRenderHelper.exact(Config.ROCKET_FUEL_CAPACITY.get())));
-                lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_fuel_line",
-                        GuiRenderHelper.exact(d.get(GuiLayout.C_AUX6)),
-                        GuiRenderHelper.exact(Config.ROCKET_CARGO_FUEL_CAPACITY.get())));
-            }
-        } else {
-            lines.add(Component.translatable("gui.ad_astra_dyson.station.fuel_line",
-                    GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3)),
-                    GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3_CAP))));
-            ItemStack payload = menu.getSlot(0).getItem();
-            lines.add(Component.translatable("gui.ad_astra_dyson.station.payload_line",
-                    payload.isEmpty() ? Component.translatable("gui.ad_astra_dyson.tooltip.empty")
-                            : payload.getHoverName()));
-        }
-        return lines;
+        return ControllerInfoContent.infoPanelLines(kind, d, menu.getSlot(0).getItem());
     }
 
     /**
@@ -431,11 +381,9 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
         }
         PackedData.View d = PackedData.view(menu.data());
         int height = ControllerInfoPanel.measure(font, infoPanelLines(d));
-        int panelX = leftPos + imageWidth + GuiLayout.INFO_PANEL_GAP;
-        if (panelX + ControllerInfoPanel.WIDTH > this.width - 2) {
-            panelX = leftPos - GuiLayout.INFO_PANEL_GAP - ControllerInfoPanel.WIDTH;
-        }
-        return new Rect2i(panelX, topPos, ControllerInfoPanel.WIDTH, height);
+        int panelX = GuiLayout.infoPanelX(leftPos, imageWidth, this.width);
+        int panelY = GuiLayout.infoPanelY(topPos, height, this.height);
+        return new Rect2i(panelX, panelY, ControllerInfoPanel.WIDTH, height);
     }
 
     /** Draws the small side information box next to the GUI for the launch pad / station receiver. */
@@ -449,37 +397,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
 
     /** Payload slot details: launch vehicle cargo / fuel on the pad, or the payload slot hint. */
     private List<Component> payloadSlotTooltip() {
-        PackedData.View d = PackedData.view(menu.data());
-        List<Component> lines = new ArrayList<>();
-        if (!menu.getSlot(0).getItem().isEmpty()) {
-            lines.add(menu.getSlot(0).getItem().getHoverName());
-        }
-        if (kind == MultiblockType.Kind.LAUNCH_PAD) {
-            int hasRocket = d.get(GuiLayout.C_AUX1);
-            if (hasRocket == 0) {
-                lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.empty"));
-            } else {
-                int cargo = d.get(GuiLayout.C_AUX3);
-                Component cargoText = cargo == 0
-                        ? Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_empty")
-                        : cargo > 0
-                        ? Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_frame", cargo)
-                        : Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_sail", -cargo);
-                lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.rocket_line",
-                        cargoText, GuiRenderHelper.exact(d.get(GuiLayout.C_AUX2)),
-                        GuiRenderHelper.exact(Config.ROCKET_FUEL_CAPACITY.get())));
-            }
-            lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.cargo_fuel_line",
-                    GuiRenderHelper.exact(d.get(GuiLayout.C_AUX6)),
-                    GuiRenderHelper.exact(Config.ROCKET_CARGO_FUEL_CAPACITY.get())));
-            lines.add(Component.translatable("gui.ad_astra_dyson.launch_pad.slot_hint"));
-        } else if (kind == MultiblockType.Kind.STATION_RECEIVER) {
-            lines.add(Component.translatable("gui.ad_astra_dyson.station.fuel_line",
-                    GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3)),
-                    GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3_CAP))));
-            lines.add(Component.translatable("gui.ad_astra_dyson.payload.hint"));
-        }
-        return lines;
+        return ControllerInfoContent.payloadSlotTooltip(kind, PackedData.view(menu.data()), menu.getSlot(0).getItem());
     }
 
     @Override
@@ -567,6 +485,19 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                             GuiRenderHelper.exact(amount), GuiRenderHelper.exact(cap))), mouseX, mouseY);
                     return;
                 }
+            }
+        }
+        // Hovering the status row shows the complete text when it is clipped in the panel
+        // (launch pad status / countdown, fuel tower too hot).
+        if (d.get(GuiLayout.C_FORMED) != 0 && mx >= GuiLayout.CONTROLLER_TEXT_X
+                && mx < GuiLayout.CONTROLLER_TEXT_X + textWidth()
+                && my >= GuiLayout.CONTROLLER_LINE_PROGRESS_Y && my < GuiLayout.CONTROLLER_LINE_PROGRESS_Y + 9) {
+            boolean solarStation = minecraft != null && minecraft.level != null
+                    && SolarStation.isSolarStation(minecraft.level);
+            Component full = ControllerInfoContent.statusRowTooltip(kind, d, solarStation);
+            if (full != null) {
+                GuiRenderHelper.tooltip(g, List.of(full), mouseX, mouseY);
+                return;
             }
         }
         // Hovering the status block while unformed shows the complete validation reason.

@@ -46,7 +46,7 @@ public final class GuiLayout {
     public static final int H_FLUID = 4;
 
     // ---- controller ContainerData indices ------------------------------------------------
-    public static final int C_DATA_COUNT = 19;
+    public static final int C_DATA_COUNT = 22;
     public static final int C_ENERGY = 0;
     public static final int C_MAX_ENERGY = 1;
     public static final int C_PROGRESS = 2;
@@ -68,6 +68,12 @@ public final class GuiLayout {
     public static final int C_CHANNEL = 17;
     /** Launch condition mode of a launch pad (0 payload full, 1 fuel full, 2 both full). */
     public static final int C_LAUNCH_MODE = 18;
+    /** Remaining ticks of the launch pad lift-off animation or the station receiver arrival animation. */
+    public static final int C_ANIM_TICKS = 19;
+    /** Payload modules delivered by a rocket and still queued for unloading (station receiver). */
+    public static final int C_INBOUND_CARGO = 20;
+    /** Cargo fuel (mB) delivered by a rocket and still queued for unloading (station receiver). */
+    public static final int C_INBOUND_FUEL = 21;
 
     public record Rect(int x, int y, int w, int h) {
         public boolean isInside(int mx, int my) {
@@ -172,6 +178,35 @@ public final class GuiLayout {
     public static final Rect CONTROLLER_LAUNCH_MODE_BUTTON = new Rect(116, 59, 56, 12);
     /** Gap between the controller panel and the side information box. */
     public static final int INFO_PANEL_GAP = 4;
+    /** Width of the side information box drawn by {@code ControllerInfoPanel} beside the controller GUI. */
+    public static final int INFO_PANEL_WIDTH = 128;
+    /** Inner padding and line height of the side information box. */
+    public static final int INFO_PANEL_PAD = 5;
+    public static final int INFO_PANEL_LINE_HEIGHT = 10;
+    /** Text width available inside the side information box (minus padding and accent stripe). */
+    public static final int INFO_PANEL_TEXT_WIDTH = INFO_PANEL_WIDTH - INFO_PANEL_PAD * 2 - 2;
+
+    /** Height of the side information box for a number of already wrapped lines. */
+    public static int infoPanelHeight(int wrappedLines) {
+        return INFO_PANEL_PAD * 2 + Math.max(1, wrappedLines) * INFO_PANEL_LINE_HEIGHT - 1;
+    }
+
+    /**
+     * Screen x of the side information box: right of the panel when it fits, otherwise left of the
+     * panel, and clamped inside the screen when the window is too narrow for both sides.
+     */
+    public static int infoPanelX(int leftPos, int imageWidth, int screenWidth) {
+        int x = leftPos + imageWidth + INFO_PANEL_GAP;
+        if (x + INFO_PANEL_WIDTH > screenWidth - 2) {
+            x = leftPos - INFO_PANEL_GAP - INFO_PANEL_WIDTH;
+        }
+        return Math.max(2, Math.min(x, Math.max(2, screenWidth - INFO_PANEL_WIDTH - 2)));
+    }
+
+    /** Screen y of the side information box, kept inside the screen on short windows. */
+    public static int infoPanelY(int topPos, int height, int screenHeight) {
+        return Math.max(2, Math.min(topPos, Math.max(2, screenHeight - height - 2)));
+    }
 
     private GuiLayout() {
     }

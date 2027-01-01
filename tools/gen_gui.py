@@ -70,6 +70,17 @@ def slot_grid(x0, y0, cols, rows):
     return [(x0 + c * 18, y0 + r * 18) for r in range(rows) for c in range(cols)]
 
 
+# Code-drawn controller widgets (not part of these textures; coordinates live in GuiLayout.java):
+#   - channel label, edit box (50, 59, 36x12) and apply button (88, 59, 24x12) on the launch pad
+#     and station receiver screens;
+#   - launch condition mode button (116, 59, 56x12) on the launch pad screen;
+#   - status / energy / progress / fuel text lines drawn at runtime (28, 18 / 29 / 40 / 63);
+#   - the launch matrix and station receiver reuse the progress bar frame (28, 52, 76x6) as a
+#     rocket-fuel / cargo-fuel bar, and the launch pad draws its countdown there;
+#   - the side information box (GuiLayout.INFO_PANEL_WIDTH = 128 px, ControllerInfoPanel) is drawn
+#     outside the 176x166 panel and reported to JEI as a GUI exclusion area (ControllerScreen.infoPanelArea).
+# Moving any of these requires updating GuiLayout.java (and ControllerScreen / ControllerInfoContent
+# for the text rows); the panel textures themselves only carry frames, slots and gauges.
 # name -> (slots, energy, progress, tanks)
 SPECS = {
     # ---- single-block machines -------------------------------------------------------

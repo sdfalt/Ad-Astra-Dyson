@@ -3,7 +3,6 @@ package com.adastra.dyson.blockentity;
 import com.adastra.dyson.Config;
 import com.adastra.dyson.block.ControllerBlock;
 import com.adastra.dyson.menu.ControllerMenu;
-import com.adastra.dyson.menu.GuiLayout;
 import com.adastra.dyson.menu.PackedData;
 import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.multiblock.MultiblockType;
@@ -20,11 +19,11 @@ import com.adastra.dyson.util.MachineUtil;
 import com.adastra.dyson.util.ModEnergyStorage;
 import com.adastra.dyson.util.PayloadHolder;
 import com.adastra.dyson.util.PayloadModules;
+import com.adastra.dyson.util.ReceiverFuelRules;
 import com.adastra.dyson.world.ControllerIndex;
 import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.SolarStation;
-import com.adastra.dyson.world.SpaceStationHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -200,6 +199,8 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     private int channel = CHANNEL_MIN;
     /** Launch condition mode of a launch pad (see {@link LaunchRules}). */
     private int launchMode = LaunchRules.DEFAULT_MODE;
+    /** True after the "no free channel" action-bar notice was sent for the current conflict. */
+    private boolean channelConflictNotified;
 
     public ControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CONTROLLER.get(), pos, state);
@@ -658,7 +659,17 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         if (fuelTank == null) {
             return 0;
         }
-        return Math.max(0, fuelTank.getCapacity() - fuelTank.getFluidAmount() - inboundFuel);
+        return ReceiverFuelRules.space(fuelTank.getFluidAmount(), fuelTank.getCapacity(), inboundFuel);
+    }
+
+    /** Payload modules delivered by a rocket and still queued for unloading (station receiver). */
+    public int inboundCargoCount() {
+        return inboundCargo.size();
+    }
+
+    /** Cargo fuel (mB) delivered by a rocket and still queued for unloading (station receiver). */
+    public int inboundFuel() {
+        return inboundFuel;
     }
 
     /** Queues cargo fuel (mB) delivered by a cargo launch vehicle; it unloads into the tank on touchdown. */
@@ -870,13 +881,21 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         // is not occupied by another formed controller of the same kind.
         if (formed && supportsChannel()) {
             boolean conflict = findChannelOwner(level.getServer(), type.kind, channel, this) != null;
-            if (!wasFormed || conflict) {
-                int free = ChannelRules.firstFree(CHANNEL_MAX,
-                        value -> findChannelOwner(level.getServer(), type.kind, value, this) != null);
-                if (free >= CHANNEL_MIN && free != channel) {
-                    channel = free;
-                    changed = true;
-                }
+            int previousChannel = channel;
+            int assigned = ChannelRules.assignOnFormation(previousChannel, wasFormed, conflict, CHANNEL_MAX,
+                    value -> findChannelOwner(level.getServer(), type.kind, value, this) != null);
+            if (assigned != previousChannel) {
+                channel = assigned;
+                changed = true;
+                channelConflictNotified = false;
+                notifyNearbyChannel(level, "message.ad_astra_dyson.channel.auto", assigned);
+            } else if (conflict && !channelConflictNotified) {
+                // Duplicate channel and every channel of this role is taken: keep the current value
+                // and tell nearby players once.
+                channelConflictNotified = true;
+                notifyNearbyChannel(level, "message.ad_astra_dyson.channel.no_free", previousChannel);
+            } else if (!conflict) {
+                channelConflictNotified = false;
             }
         }
         if (changed) {
@@ -890,6 +909,17 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                         PacketDistributor.sendToPlayer(player, payload);
                     }
                 }
+            }
+        }
+    }
+
+    /** Sends an action-bar notice (e.g. "channel auto-set to N") to players near this controller. */
+    private void notifyNearbyChannel(ServerLevel level, String key, int value) {
+        Component message = Component.translatable(key, value);
+        for (ServerPlayer player : level.players()) {
+            if (player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
+                    worldPosition.getZ() + 0.5) <= 64.0 * 64.0) {
+                player.displayClientMessage(message, true);
             }
         }
     }
@@ -913,8 +943,6 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         tag.putInt("LiftTicks", liftTicks);
         tag.putInt("ArrivalTicks", arrivalTicks);
         tag.putBoolean("HasRocket", !rocket.getStackInSlot(0).isEmpty());
-        tag.putInt("Channel", channel);
-        tag.putInt("LaunchMode", launchMode);
         return tag;
     }
 
@@ -1022,6 +1050,15 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         if (--checkCooldown <= 0) {
             checkCooldown = 20;
             validate(serverLevel);
+        }
+        // The station receiver's fuel tank follows the config value live, so changing
+        // stationFuelCapacity applies to existing receivers without rebuilding them.
+        if (type.kind == MultiblockType.Kind.STATION_RECEIVER && fuelTank != null) {
+            int configured = Config.STATION_FUEL_CAPACITY.get();
+            if (fuelTank.getCapacity() != configured) {
+                fuelTank.setCapacity(configured);
+                setChanged();
+            }
         }
         logic.tick(this, serverLevel);
     }
@@ -1186,99 +1223,12 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     }
 
     /**
-     * Live view of the controller state for the open GUI. Values are 32-bit and go through
-     * {@link PackedData#pack} because vanilla data slots only carry 16 bits (the 200,000 /
-     * 200,000,000 FE buffers and the 2,100,000,000 FE/t ring total would otherwise arrive
-     * truncated on the client).
+     * Live view of the controller state for the open GUI (see {@link ControllerGuiData}; values
+     * are 32-bit and go through {@link PackedData#pack} because vanilla data slots only carry
+     * 16 bits).
      */
     public ContainerData containerData() {
-        return PackedData.pack(new ContainerData() {
-            @Override
-            public int get(int index) {
-                return switch (index) {
-                    case GuiLayout.C_ENERGY -> energy.getEnergyStored();
-                    case GuiLayout.C_MAX_ENERGY -> energy.getMaxEnergyStored();
-                    case GuiLayout.C_PROGRESS -> progress;
-                    case GuiLayout.C_MAX_PROGRESS -> maxProgress;
-                    case GuiLayout.C_FORMED -> formed ? 1 : 0;
-                    case GuiLayout.C_TANK1 -> h2Tank == null ? 0 : h2Tank.getFluidAmount();
-                    case GuiLayout.C_TANK1_CAP -> h2Tank == null ? 0 : h2Tank.getCapacity();
-                    case GuiLayout.C_TANK2 -> o2Tank == null ? 0 : o2Tank.getFluidAmount();
-                    case GuiLayout.C_TANK2_CAP -> o2Tank == null ? 0 : o2Tank.getCapacity();
-                    case GuiLayout.C_TANK3 -> fuelTank == null ? 0 : fuelTank.getFluidAmount();
-                    case GuiLayout.C_TANK3_CAP -> fuelTank == null ? 0 : fuelTank.getCapacity();
-                    case GuiLayout.C_AUX1 -> aux(1);
-                    case GuiLayout.C_AUX2 -> aux(2);
-                    case GuiLayout.C_AUX3 -> aux(3);
-                    case GuiLayout.C_AUX4 -> aux(4);
-                    case GuiLayout.C_AUX5 -> aux(5);
-                    case GuiLayout.C_AUX6 -> aux(6);
-                    case GuiLayout.C_CHANNEL -> channel;
-                    case GuiLayout.C_LAUNCH_MODE -> launchMode;
-                    default -> 0;
-                };
-            }
-
-            @Override
-            public void set(int index, int value) {
-            }
-
-            @Override
-            public int getCount() {
-                return GuiLayout.C_DATA_COUNT;
-            }
-        });
-    }
-
-    /** Kind-specific numbers shown in the GUI: laser efficiency/ring progress, or ring stage details. */
-    private int aux(int n) {
-        if (!(level instanceof ServerLevel serverLevel)) {
-            return 0;
-        }
-        if (type.kind == MultiblockType.Kind.LASER_RECEIVER
-                || type.kind == MultiblockType.Kind.ADVANCED_LASER_RECEIVER) {
-            return switch (n) {
-                case 1 -> Math.round(DysonRingData.receiverEfficiency(serverLevel, worldPosition, type.height) * 100.0F);
-                case 2 -> DysonRingData.get(serverLevel).totalGeneration();
-                default -> 0;
-            };
-        }
-        if (type.kind == MultiblockType.Kind.LAUNCH_MATRIX) {
-            DysonRingData data = DysonRingData.get(serverLevel);
-            int ring = data.currentRing();
-            int last = DysonRingData.STAGES - 1;
-            return switch (n) {
-                case 1 -> ring;
-                case 2 -> ring >= DysonRingData.STAGES ? DysonRingData.FRAMES[last] : data.framesPlaced(ring);
-                case 3 -> ring >= DysonRingData.STAGES ? DysonRingData.FRAMES[last] : DysonRingData.FRAMES[ring];
-                case 4 -> ring >= DysonRingData.STAGES ? DysonRingData.SAILS[last] : data.sailsPlaced(ring);
-                case 5 -> ring >= DysonRingData.STAGES ? DysonRingData.SAILS[last] : DysonRingData.SAILS[ring];
-                case 6 -> data.totalGeneration();
-                default -> 0;
-            };
-        }
-        if (type.kind == MultiblockType.Kind.TURNTABLE) {
-            return switch (n) {
-                case 1 -> turntableInput;
-                case 2 -> turntableOutput;
-                case 3 -> turntableAngle;
-                default -> 0;
-            };
-        }
-        if (type.kind == MultiblockType.Kind.LAUNCH_PAD) {
-            ItemStack stack = rocket.getStackInSlot(0);
-            int cargo = stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_CARGO.get(), 0);
-            return switch (n) {
-                case 1 -> stack.isEmpty() ? 0 : 1;
-                case 2 -> stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_FUEL.get(), 0);
-                case 3 -> cargo;
-                case 4 -> cargo == 0 ? 0 : SpaceStationHelper.cargoFuelCost(cargo);
-                case 5 -> LaunchPadLogic.status(serverLevel, stack, channel, launchMode);
-                case 6 -> stack.isEmpty() ? 0 : stack.getOrDefault(ModComponents.ROCKET_CARGO_FUEL.get(), 0);
-                default -> 0;
-            };
-        }
-        return 0;
+        return ControllerGuiData.containerData(this);
     }
 
     public void onControllerRemoved() {

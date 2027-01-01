@@ -8,6 +8,7 @@ import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.multiblock.MultiblockType;
 import com.adastra.dyson.util.ChannelRules;
 import com.adastra.dyson.util.LaunchRules;
+import com.adastra.dyson.util.ReceiverFuelRules;
 import com.adastra.dyson.recipe.MachineProcess;
 import com.adastra.dyson.world.DysonRingData;
 import com.google.gson.JsonObject;
@@ -51,6 +52,9 @@ public final class SelfTest {
         langParityAndReferences();
         advancementTree();
         launchRules();
+        channelAssignment();
+        receiverFuelRules();
+        infoPanelGeometry();
         System.out.println();
         System.out.println("SelfTest: " + passed + " passed, " + failures.size() + " failed");
         for (String failure : failures) {
@@ -240,8 +244,9 @@ public final class SelfTest {
         check("launch pad requires fluid input hatch",
                 MultiblockType.LAUNCH_PAD.requiredHatchCounts()
                         .getOrDefault(HatchKind.FLUID_INPUT, 0) == 1);
-        check("controller data layout", GuiLayout.C_DATA_COUNT == 19 && GuiLayout.C_CHANNEL == 17
-                && GuiLayout.C_LAUNCH_MODE == 18);
+        check("controller data layout", GuiLayout.C_DATA_COUNT == 22 && GuiLayout.C_CHANNEL == 17
+                && GuiLayout.C_LAUNCH_MODE == 18 && GuiLayout.C_ANIM_TICKS == 19
+                && GuiLayout.C_INBOUND_CARGO == 20 && GuiLayout.C_INBOUND_FUEL == 21);
         check("channel clamp", ControllerBlockEntity.clampChannel(-5) == 0
                 && ControllerBlockEntity.clampChannel(1000) == 1000
                 && ControllerBlockEntity.clampChannel(5000) == 1000);
@@ -252,9 +257,67 @@ public final class SelfTest {
         check("first free channel none left", ChannelRules.firstFree(3, v -> true) == -1);
     }
 
+
+    // ---- channel assignment on formation / conflict -----------------------------------------
+
+    private static void channelAssignment() {
+        // Newly built/rebuilt structure always scans from 0 for the lowest free channel.
+        check("new formation takes channel 0", ChannelRules.assignOnFormation(100, false, false, 1000, v -> false) == 0);
+        check("new formation skips occupied channels",
+                ChannelRules.assignOnFormation(100, false, false, 1000, v -> v <= 2) == 3);
+        // An already formed controller without a conflict keeps its channel.
+        check("formed controller keeps its channel",
+                ChannelRules.assignOnFormation(100, true, false, 1000, v -> false) == 100);
+        // A duplicate channel (older save / conflict) is moved to the lowest free one.
+        check("conflict moves to first free channel",
+                ChannelRules.assignOnFormation(7, true, true, 1000, v -> v == 0 || v == 1) == 2);
+        // Rebuilding scans from 0 even if the old channel was high.
+        check("rebuild rescans from 0", ChannelRules.assignOnFormation(500, false, false, 1000, v -> v == 0) == 1);
+        // No free channel left: keep the current value instead of returning -1.
+        check("no free channel keeps current",
+                ChannelRules.assignOnFormation(42, false, false, 3, v -> true) == 42);
+        check("no free channel on conflict keeps current",
+                ChannelRules.assignOnFormation(9, true, true, 3, v -> true) == 9);
+    }
+
+    // ---- receiver cargo fuel bookkeeping (unload / backpressure) ----------------------------
+
+    private static void receiverFuelRules() {
+        check("receiver space empty tank", ReceiverFuelRules.space(0, 16000, 0) == 16000);
+        check("receiver space accounts for queue", ReceiverFuelRules.space(10000, 16000, 4000) == 2000);
+        check("receiver space never negative", ReceiverFuelRules.space(16000, 16000, 5000) == 0);
+        check("unload capped by tank space", ReceiverFuelRules.unloadAmount(8000, 12000, 16000) == 4000);
+        check("unload full tank moves nothing", ReceiverFuelRules.unloadAmount(8000, 16000, 16000) == 0);
+        check("unload empty tank drains queue", ReceiverFuelRules.unloadAmount(8000, 0, 16000) == 8000);
+        check("deliverable capped by space", ReceiverFuelRules.deliverable(8000, 3000) == 3000);
+        check("deliverable blocked by full receiver", ReceiverFuelRules.deliverable(8000, 0) == 0);
+        check("deliverable keeps excess on rocket", ReceiverFuelRules.deliverable(5000, 16000) == 5000);
+        check("capacity shrink leaves zero space", ReceiverFuelRules.space(16000, 8000, 0) == 0);
+    }
+
+    // ---- side information panel geometry ----------------------------------------------------
+
+    private static void infoPanelGeometry() {
+        check("info panel width", GuiLayout.INFO_PANEL_WIDTH == 128);
+        check("info panel text width", GuiLayout.INFO_PANEL_TEXT_WIDTH == 116);
+        check("info panel single line height", GuiLayout.infoPanelHeight(1) == 19);
+        check("info panel two line height", GuiLayout.infoPanelHeight(2) == 29);
+        check("info panel empty still one line", GuiLayout.infoPanelHeight(0) == 19);
+        // Right of the panel when it fits (300 + 176 + 4 = 480, 480 + 128 <= 798).
+        check("info panel placed right", GuiLayout.infoPanelX(300, 176, 800) == 480);
+        // Right does not fit -> left of the panel (500 - 4 - 128 = 368).
+        check("info panel falls back to left", GuiLayout.infoPanelX(500, 176, 800) == 368);
+        // Too narrow for both sides -> clamped inside the screen (200 - 128 - 2 = 70).
+        check("info panel clamped on narrow screen", GuiLayout.infoPanelX(300, 176, 200) == 70);
+        // Extremely narrow screen -> stays at the left edge.
+        check("info panel clamped on tiny screen", GuiLayout.infoPanelX(100, 176, 100) == 2);
+        check("info panel y follows top", GuiLayout.infoPanelY(20, 80, 400) == 20);
+        check("info panel y clamped on short screen", GuiLayout.infoPanelY(300, 80, 200) == 118);
+    }
+
     // ---- language files ----------------------------------------------------------------------
 
-    private static final Pattern KEY_LITERAL = Pattern.compile("\"((?:gui|jei|jade)\\.ad_astra_dyson\\.[a-z0-9_.]+)\"");
+    private static final Pattern KEY_LITERAL = Pattern.compile("\"((?:gui|jei|jade|message)\\.ad_astra_dyson\\.[a-z0-9_.]+)\"");
 
     private static void langParityAndReferences() throws IOException {
         Path zhPath = Path.of("src/main/resources/assets/ad_astra_dyson/lang/zh_cn.json");

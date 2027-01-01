@@ -23,4 +23,23 @@ public final class ChannelRules {
         }
         return -1;
     }
+
+    /**
+     * Channel kept by a formed controller after a structure validation pass.
+     *
+     * <p>Every time the structure is newly built or rebuilt ({@code wasFormed == false}) the
+     * controller starts from 0 and takes the lowest channel that is not occupied by another formed
+     * controller of the same role. An already formed controller keeps its channel unless that
+     * channel conflicts with another formed controller (e.g. a duplicate loaded from an older
+     * save), in which case it is moved to the lowest free channel. When no free channel is left
+     * ({@link #firstFree} returns -1) the current channel is kept.</p>
+     */
+    public static int assignOnFormation(int current, boolean wasFormed, boolean conflict,
+                                        int maxInclusive, IntPredicate occupied) {
+        if (wasFormed && !conflict) {
+            return current;
+        }
+        int free = firstFree(maxInclusive, occupied);
+        return free >= 0 ? free : current;
+    }
 }

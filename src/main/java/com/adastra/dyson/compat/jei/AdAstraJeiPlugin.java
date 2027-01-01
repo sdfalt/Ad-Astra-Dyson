@@ -7,53 +7,35 @@ import com.adastra.dyson.client.HatchScreen;
 import com.adastra.dyson.client.MachineScreen;
 import com.adastra.dyson.compat.IntegrationContent;
 import com.adastra.dyson.compat.ProcessLayout;
-import com.adastra.dyson.menu.HatchMenu;
-import com.adastra.dyson.menu.MachineMenu;
 import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.multiblock.MultiblockType;
-import com.adastra.dyson.network.ModNetwork;
-import com.adastra.dyson.network.RecipeFillPayload;
 import com.adastra.dyson.recipe.CrushingRecipe;
 import com.adastra.dyson.recipe.MachineProcess;
 import com.adastra.dyson.recipe.ProcessTable;
-import com.adastra.dyson.registry.ModMenus;
 import com.adastra.dyson.registry.ModRegistry;
 import com.adastra.dyson.util.RecipeFill;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
-import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
-import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.RecipeType;
-import mezz.jei.api.recipe.category.AbstractRecipeCategory;
-import mezz.jei.api.recipe.transfer.IRecipeTransferError;
-import mezz.jei.api.recipe.transfer.IRecipeTransferHandler;
-import mezz.jei.api.recipe.transfer.IRecipeTransferContext;
-import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
+import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.ItemLike;
-import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * JEI plugin: custom crushing category, machine process categories and info pages.
@@ -151,32 +133,32 @@ public final class AdAstraJeiPlugin implements IModPlugin {
     public void registerCategories(IRecipeCategoryRegistration registration) {
         IGuiHelper gui = registration.getJeiHelpers().getGuiHelper();
         registration.addRecipeCategories(
-                new CrushingCategory(gui),
-                new CrusherCategory(gui),
-                new ProcessCategory(FRAME_CUTTER, "frame_cutter", ModRegistry.FRAME_CUTTING_MACHINE.get(),
+                new JeiCategories.CrushingCategory(gui),
+                new JeiCategories.CrusherCategory(gui),
+                new JeiCategories.ProcessCategory(FRAME_CUTTER, "frame_cutter", ModRegistry.FRAME_CUTTING_MACHINE.get(),
                         IntegrationContent.frameCutterRecipes(), gui),
-                new ProcessCategory(LAVA_FURNACE, "lava_furnace", ModRegistry.LAVA_FURNACE.get(),
+                new JeiCategories.ProcessCategory(LAVA_FURNACE, "lava_furnace", ModRegistry.LAVA_FURNACE.get(),
                         IntegrationContent.lavaFurnaceRecipes(), gui),
-                new ProcessCategory(FLUID_TRANSPOSER, "fluid_transposer", ModRegistry.FLUID_TRANSPOSER.get(),
+                new JeiCategories.ProcessCategory(FLUID_TRANSPOSER, "fluid_transposer", ModRegistry.FLUID_TRANSPOSER.get(),
                         IntegrationContent.fluidTransposerRecipes(), gui),
-                new ProcessCategory(ELECTROLYZER, "electrolyzer", ModRegistry.ELECTROLYZER.get(),
+                new JeiCategories.ProcessCategory(ELECTROLYZER, "electrolyzer", ModRegistry.ELECTROLYZER.get(),
                         IntegrationContent.electrolyzerRecipes(), gui),
-                new ProcessCategory(FRAME_ASSEMBLER, "frame_assembler",
+                new JeiCategories.ProcessCategory(FRAME_ASSEMBLER, "frame_assembler",
                         ModRegistry.ORBITAL_FRAME_ASSEMBLER_CONTROLLER.get(),
                         IntegrationContent.frameAssemblerRecipes(), gui),
-                new ProcessCategory(SAIL_ASSEMBLER, "sail_assembler",
+                new JeiCategories.ProcessCategory(SAIL_ASSEMBLER, "sail_assembler",
                         ModRegistry.SOLAR_SAIL_ASSEMBLER_CONTROLLER.get(),
                         IntegrationContent.sailAssemblerRecipes(), gui),
-                new ProcessCategory(FUEL_TOWER, "fuel_tower",
+                new JeiCategories.ProcessCategory(FUEL_TOWER, "fuel_tower",
                         ModRegistry.ORBITAL_FUEL_SYNTHESIS_TOWER_CONTROLLER.get(),
                         IntegrationContent.fuelTowerRecipes(), gui),
-                new ProcessCategory(ASSEMBLY_TABLE, "assembly_table",
+                new JeiCategories.ProcessCategory(ASSEMBLY_TABLE, "assembly_table",
                         ModRegistry.ADVANCED_ENGINEER_ASSEMBLY_STATION_CONTROLLER.get(),
                         IntegrationContent.assemblyTableRecipes(), gui),
-                new ProcessCategory(DECONSTRUCTOR, "deconstructor",
+                new JeiCategories.ProcessCategory(DECONSTRUCTOR, "deconstructor",
                         ModRegistry.DYSON_MODULE_DECONSTRUCTOR_CONTROLLER.get(),
                         IntegrationContent.deconstructorRecipes(), gui),
-                new StructureCategory(gui));
+                new JeiCategories.StructureCategory(gui));
     }
 
     @Override
@@ -236,232 +218,19 @@ public final class AdAstraJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
         IRecipeTransferHandlerHelper helper = registration.getTransferHelper();
-        registration.addRecipeTransferHandler(new MachineTransferHandler(helper, FRAME_CUTTER,
+        registration.addRecipeTransferHandler(new JeiTransferHandlers.MachineTransferHandler(helper, FRAME_CUTTER,
                 MachineBlock.Kind.FRAME_CUTTER, RecipeFill.FRAME_CUTTER), FRAME_CUTTER);
-        registration.addRecipeTransferHandler(new MachineTransferHandler(helper, LAVA_FURNACE,
+        registration.addRecipeTransferHandler(new JeiTransferHandlers.MachineTransferHandler(helper, LAVA_FURNACE,
                 MachineBlock.Kind.LAVA_FURNACE, RecipeFill.LAVA_FURNACE), LAVA_FURNACE);
-        registration.addRecipeTransferHandler(new MachineTransferHandler(helper, FLUID_TRANSPOSER,
+        registration.addRecipeTransferHandler(new JeiTransferHandlers.MachineTransferHandler(helper, FLUID_TRANSPOSER,
                 MachineBlock.Kind.FLUID_TRANSPOSER, RecipeFill.FLUID_TRANSPOSER), FLUID_TRANSPOSER);
-        registration.addRecipeTransferHandler(new MachineTransferHandler(helper, ELECTROLYZER,
+        registration.addRecipeTransferHandler(new JeiTransferHandlers.MachineTransferHandler(helper, ELECTROLYZER,
                 MachineBlock.Kind.ELECTROLYZER, RecipeFill.ELECTROLYZER), ELECTROLYZER);
-        registration.addRecipeTransferHandler(new HatchTransferHandler(helper, FRAME_ASSEMBLER,
+        registration.addRecipeTransferHandler(new JeiTransferHandlers.HatchTransferHandler(helper, FRAME_ASSEMBLER,
                 RecipeFill.FRAME_ASSEMBLER), FRAME_ASSEMBLER);
-        registration.addRecipeTransferHandler(new HatchTransferHandler(helper, SAIL_ASSEMBLER,
+        registration.addRecipeTransferHandler(new JeiTransferHandlers.HatchTransferHandler(helper, SAIL_ASSEMBLER,
                 RecipeFill.SAIL_ASSEMBLER), SAIL_ASSEMBLER);
-        registration.addRecipeTransferHandler(new CrusherTransferHandler(helper), CRUSHER);
-    }
-
-    /** JEI "+" transfer into the crusher machine's input slot (crusher recipes are data-driven). */
-    private static final class CrusherTransferHandler
-            implements IRecipeTransferHandler<MachineMenu, CrushingRecipe> {
-        private final IRecipeTransferHandlerHelper helper;
-
-        CrusherTransferHandler(IRecipeTransferHandlerHelper helper) {
-            this.helper = helper;
-        }
-
-        @Override
-        public Class<? extends MachineMenu> getContainerClass() {
-            return MachineMenu.class;
-        }
-
-        @Override
-        public Optional<MenuType<MachineMenu>> getMenuType() {
-            return Optional.of(ModMenus.MACHINE.get());
-        }
-
-        @Override
-        public RecipeType<CrushingRecipe> getRecipeType() {
-            return CRUSHER;
-        }
-
-        @Override
-        @SuppressWarnings("removal")
-        public IRecipeTransferError transferRecipe(MachineMenu menu, CrushingRecipe recipe,
-                                                   IRecipeSlotsView recipeSlots, Player player,
-                                                   boolean maxTransfer, boolean doTransfer) {
-            return handle(menu, recipe, player, maxTransfer, doTransfer);
-        }
-
-        @Override
-        public IRecipeTransferError transferRecipe(
-                IRecipeTransferContext<CrushingRecipe, MachineMenu> context, boolean doTransfer) {
-            return handle(context.getContainer(), context.getRecipe(), context.getPlayer(),
-                    context.isMaxTransfer(), doTransfer);
-        }
-
-        private IRecipeTransferError handle(MachineMenu menu, CrushingRecipe recipe, Player player,
-                                            boolean maxTransfer, boolean doTransfer) {
-            if (menu.kind() != MachineBlock.Kind.CRUSHER) {
-                return helper.createUserErrorWithTooltip(
-                        Component.translatable("gui.ad_astra_dyson.fill.wrong_machine"));
-            }
-            ItemStack existing = menu.getSlot(0).getItem();
-            if (!existing.isEmpty() && !recipe.ingredient().test(existing)) {
-                return helper.createUserErrorWithTooltip(
-                        Component.translatable("gui.ad_astra_dyson.fill.slot_occupied"));
-            }
-            if (!RecipeFill.canSupply(player, recipe.ingredient())) {
-                return helper.createUserErrorWithTooltip(Component.translatable(
-                        "gui.ad_astra_dyson.fill.missing", RecipeFill.ingredientName(recipe.ingredient())));
-            }
-            if (doTransfer) {
-                int index = RecipeFill.crushingIndex(player.level(), recipe);
-                if (index < 0) {
-                    return helper.createInternalError();
-                }
-                ModNetwork.sendToServer(new RecipeFillPayload(RecipeFill.CRUSHER, menu.pos(), index, maxTransfer));
-            }
-            return null;
-        }
-    }
-
-    /** JEI "+" transfer into a single-block machine's input slot. */
-    private static final class MachineTransferHandler
-            implements IRecipeTransferHandler<MachineMenu, MachineProcess> {
-        private final IRecipeTransferHandlerHelper helper;
-        private final RecipeType<MachineProcess> recipeType;
-        private final MachineBlock.Kind kind;
-        private final String recipeId;
-
-        MachineTransferHandler(IRecipeTransferHandlerHelper helper,
-                               RecipeType<MachineProcess> recipeType,
-                               MachineBlock.Kind kind, String recipeId) {
-            this.helper = helper;
-            this.recipeType = recipeType;
-            this.kind = kind;
-            this.recipeId = recipeId;
-        }
-
-        @Override
-        public Class<? extends MachineMenu> getContainerClass() {
-            return MachineMenu.class;
-        }
-
-        @Override
-        public Optional<MenuType<MachineMenu>> getMenuType() {
-            return Optional.of(ModMenus.MACHINE.get());
-        }
-
-        @Override
-        public RecipeType<MachineProcess> getRecipeType() {
-            return recipeType;
-        }
-
-        @Override
-        @SuppressWarnings("removal")
-        public IRecipeTransferError transferRecipe(MachineMenu menu, MachineProcess recipe,
-                                                   IRecipeSlotsView recipeSlots, Player player,
-                                                   boolean maxTransfer, boolean doTransfer) {
-            return handle(menu, recipe, player, maxTransfer, doTransfer);
-        }
-
-        @Override
-        public IRecipeTransferError transferRecipe(
-                IRecipeTransferContext<MachineProcess, MachineMenu> context, boolean doTransfer) {
-            return handle(context.getContainer(), context.getRecipe(), context.getPlayer(),
-                    context.isMaxTransfer(), doTransfer);
-        }
-
-        private IRecipeTransferError handle(MachineMenu menu, MachineProcess recipe,
-                                            Player player, boolean maxTransfer, boolean doTransfer) {
-            if (menu.kind() != kind) {
-                return helper.createUserErrorWithTooltip(
-                        Component.translatable("gui.ad_astra_dyson.fill.wrong_machine"));
-            }
-            List<ItemStack> inputs = recipe.itemInputs();
-            if (inputs.isEmpty()) {
-                return helper.createUserErrorWithTooltip(
-                        Component.translatable("gui.ad_astra_dyson.fill.no_item_input"));
-            }
-            ItemStack existing = menu.getSlot(0).getItem();
-            if (!existing.isEmpty() && inputs.stream().noneMatch(stack -> existing.is(stack.getItem()))) {
-                return helper.createUserErrorWithTooltip(
-                        Component.translatable("gui.ad_astra_dyson.fill.slot_occupied"));
-            }
-            if (RecipeFill.availableSets(player, inputs) <= 0) {
-                return helper.createUserErrorWithTooltip(Component.translatable(
-                        "gui.ad_astra_dyson.fill.missing", RecipeFill.missingName(player, inputs)));
-            }
-            if (doTransfer) {
-                int index = RecipeFill.indexOf(recipeId, recipe);
-                if (index < 0) {
-                    return helper.createInternalError();
-                }
-                ModNetwork.sendToServer(new RecipeFillPayload(recipeId, menu.pos(), index, maxTransfer));
-            }
-            return null;
-        }
-    }
-
-    /** JEI "+" transfer into the item input hatch / orbital docking port of an assembler structure. */
-    private static final class HatchTransferHandler
-            implements IRecipeTransferHandler<HatchMenu, MachineProcess> {
-        private final IRecipeTransferHandlerHelper helper;
-        private final RecipeType<MachineProcess> recipeType;
-        private final String recipeId;
-
-        HatchTransferHandler(IRecipeTransferHandlerHelper helper,
-                             RecipeType<MachineProcess> recipeType, String recipeId) {
-            this.helper = helper;
-            this.recipeType = recipeType;
-            this.recipeId = recipeId;
-        }
-
-        @Override
-        public Class<? extends HatchMenu> getContainerClass() {
-            return HatchMenu.class;
-        }
-
-        @Override
-        public Optional<MenuType<HatchMenu>> getMenuType() {
-            return Optional.of(ModMenus.HATCH.get());
-        }
-
-        @Override
-        public RecipeType<MachineProcess> getRecipeType() {
-            return recipeType;
-        }
-
-        @Override
-        @SuppressWarnings("removal")
-        public IRecipeTransferError transferRecipe(HatchMenu menu, MachineProcess recipe,
-                                                   IRecipeSlotsView recipeSlots, Player player,
-                                                   boolean maxTransfer, boolean doTransfer) {
-            return handle(menu, recipe, player, maxTransfer, doTransfer);
-        }
-
-        @Override
-        public IRecipeTransferError transferRecipe(
-                IRecipeTransferContext<MachineProcess, HatchMenu> context, boolean doTransfer) {
-            return handle(context.getContainer(), context.getRecipe(), context.getPlayer(),
-                    context.isMaxTransfer(), doTransfer);
-        }
-
-        private IRecipeTransferError handle(HatchMenu menu, MachineProcess recipe,
-                                            Player player, boolean maxTransfer, boolean doTransfer) {
-            if (!RecipeFill.isFillableHatch(menu.kind())) {
-                return helper.createUserErrorWithTooltip(
-                        Component.translatable("gui.ad_astra_dyson.fill.wrong_hatch"));
-            }
-            List<ItemStack> inputs = recipe.itemInputs();
-            if (inputs.isEmpty()) {
-                return helper.createUserErrorWithTooltip(
-                        Component.translatable("gui.ad_astra_dyson.fill.no_item_input"));
-            }
-            if (RecipeFill.availableSets(player, inputs) <= 0) {
-                return helper.createUserErrorWithTooltip(Component.translatable(
-                        "gui.ad_astra_dyson.fill.missing", RecipeFill.missingName(player, inputs)));
-            }
-            if (doTransfer) {
-                int index = RecipeFill.indexOf(recipeId, recipe);
-                if (index < 0) {
-                    return helper.createInternalError();
-                }
-                ModNetwork.sendToServer(new RecipeFillPayload(recipeId, menu.pos(), index, maxTransfer));
-            }
-            return null;
-        }
+        registration.addRecipeTransferHandler(new JeiTransferHandlers.CrusherTransferHandler(helper), CRUSHER);
     }
 
     private static List<CrushingRecipe> crushingRecipes() {
@@ -478,154 +247,4 @@ public final class AdAstraJeiPlugin implements IModPlugin {
         return list;
     }
 
-    /** Crusher hammer + ingredient -> powder. */
-    private static final class CrushingCategory extends AbstractRecipeCategory<CrushingRecipe> {
-        private final IDrawable arrow;
-
-        CrushingCategory(IGuiHelper gui) {
-            super(CRUSHING, Component.translatable("jei.ad_astra_dyson.category.crushing"),
-                    gui.createDrawableItemLike(ModRegistry.CRUSHER_HAMMER.get()), 110, 40);
-            this.arrow = gui.getRecipeArrow();
-        }
-
-        @Override
-        public void setRecipe(mezz.jei.api.gui.builder.IRecipeLayoutBuilder builder, CrushingRecipe recipe,
-                              mezz.jei.api.recipe.IFocusGroup focuses) {
-            builder.addInputSlot(10, 12).addIngredients(recipe.ingredient());
-            builder.addInputSlot(34, 12).addItemStack(new ItemStack(ModRegistry.CRUSHER_HAMMER.get()));
-            builder.addOutputSlot(84, 12).addItemStack(recipe.result());
-        }
-
-        @Override
-        public void draw(CrushingRecipe recipe, IRecipeSlotsView slots, GuiGraphics guiGraphics,
-                         double mouseX, double mouseY) {
-            arrow.draw(guiGraphics, 56, 13);
-        }
-    }
-
-    /** Draws the "time · FE/t" line of a recipe page. */
-    private static void drawProcessStats(GuiGraphics guiGraphics, int ticks, int fePerTick, int x, int y) {
-        if (ticks <= 0) {
-            return;
-        }
-        guiGraphics.drawString(Minecraft.getInstance().font, ProcessLayout.statsText(ticks, fePerTick), x, y,
-                0x404040, false);
-    }
-
-    /** Crusher machine page: ingredient -> powder (no hammer, no durability). */
-    private static final class CrusherCategory extends AbstractRecipeCategory<CrushingRecipe> {
-        private final IDrawable arrow;
-
-        CrusherCategory(IGuiHelper gui) {
-            super(CRUSHER, Component.translatable("jei.ad_astra_dyson.category.crusher"),
-                    gui.createDrawableItemLike(ModRegistry.CRUSHER.get()), 110, 46);
-            this.arrow = gui.getRecipeArrow();
-        }
-
-        @Override
-        public void setRecipe(mezz.jei.api.gui.builder.IRecipeLayoutBuilder builder, CrushingRecipe recipe,
-                              mezz.jei.api.recipe.IFocusGroup focuses) {
-            builder.addInputSlot(10, 12).addIngredients(recipe.ingredient());
-            builder.addOutputSlot(84, 12).addItemStack(recipe.result());
-        }
-
-        @Override
-        public void draw(CrushingRecipe recipe, IRecipeSlotsView slots, GuiGraphics guiGraphics,
-                         double mouseX, double mouseY) {
-            arrow.draw(guiGraphics, 56, 13);
-            drawProcessStats(guiGraphics, ProcessTable.CRUSHER_TICKS, ProcessTable.CRUSHER_ENERGY, 4, 34);
-        }
-    }
-
-    /** Generic machine process category: item/fluid inputs on the left, outputs on the right. */
-    private static final class ProcessCategory extends AbstractRecipeCategory<MachineProcess> {
-        private final IDrawable arrow;
-        private final int arrowX;
-        private final int outX;
-
-        ProcessCategory(RecipeType<MachineProcess> type, String id, ItemLike icon,
-                        List<MachineProcess> recipes, IGuiHelper gui) {
-            super(type, Component.translatable("jei.ad_astra_dyson.category." + id),
-                    gui.createDrawableItemLike(icon), ProcessLayout.forProcesses(recipes).width(),
-                    ProcessLayout.HEIGHT_WITH_STATS);
-            ProcessLayout.Box box = ProcessLayout.forProcesses(recipes);
-            this.arrowX = box.arrowX();
-            this.outX = box.outX();
-            this.arrow = gui.getRecipeArrow();
-        }
-
-        @Override
-        public void setRecipe(mezz.jei.api.gui.builder.IRecipeLayoutBuilder builder,
-                              MachineProcess recipe, mezz.jei.api.recipe.IFocusGroup focuses) {
-            int x = ProcessLayout.PAD;
-            for (ItemStack stack : recipe.itemInputs()) {
-                builder.addInputSlot(x, ProcessLayout.ITEM_ROW_Y).addItemStack(stack);
-                x += ProcessLayout.SLOT;
-            }
-            x = ProcessLayout.PAD;
-            for (FluidStack stack : recipe.fluidInputs()) {
-                builder.addInputSlot(x, ProcessLayout.FLUID_ROW_Y)
-                        .addFluidStack(stack.getFluid(), stack.getAmount())
-                        .setFluidRenderer(Math.max(1, stack.getAmount()), true, 16, 16);
-                x += ProcessLayout.SLOT;
-            }
-            x = outX;
-            for (ItemStack stack : recipe.itemOutputs()) {
-                builder.addOutputSlot(x, ProcessLayout.ITEM_ROW_Y).addItemStack(stack);
-                x += ProcessLayout.SLOT;
-            }
-            x = outX;
-            for (FluidStack stack : recipe.fluidOutputs()) {
-                builder.addOutputSlot(x, ProcessLayout.FLUID_ROW_Y)
-                        .addFluidStack(stack.getFluid(), stack.getAmount())
-                        .setFluidRenderer(Math.max(1, stack.getAmount()), true, 16, 16);
-                x += ProcessLayout.SLOT;
-            }
-        }
-
-        @Override
-        public void draw(MachineProcess recipe, IRecipeSlotsView slots,
-                         GuiGraphics guiGraphics, double mouseX, double mouseY) {
-            arrow.draw(guiGraphics, arrowX, ProcessLayout.ARROW_Y);
-            drawProcessStats(guiGraphics, recipe.ticks(), recipe.energyPerTick(), ProcessLayout.PAD,
-                    ProcessLayout.STATS_Y);
-        }
-    }
-
-    /** Multiblock structure page: all required blocks (with counts) on the left, controller on the right. */
-    private static final class StructureCategory extends AbstractRecipeCategory<IntegrationContent.StructureRecipe> {
-        private static final int WIDTH = 176;
-        private static final int HEIGHT = 96;
-        private static final int COLUMNS = 6;
-        private final IDrawable arrow;
-
-        StructureCategory(IGuiHelper gui) {
-            super(MULTIBLOCK_STRUCTURE, Component.translatable("jei.ad_astra_dyson.category.multiblock_structure"),
-                    gui.createDrawableItemLike(ModRegistry.ORBITAL_FRAME_ASSEMBLER_CONTROLLER.get()), WIDTH, HEIGHT);
-            this.arrow = gui.getRecipeArrow();
-        }
-
-        @Override
-        public void setRecipe(mezz.jei.api.gui.builder.IRecipeLayoutBuilder builder,
-                              IntegrationContent.StructureRecipe recipe, mezz.jei.api.recipe.IFocusGroup focuses) {
-            int index = 0;
-            for (ItemStack stack : recipe.materials()) {
-                int col = index % COLUMNS;
-                int row = index / COLUMNS;
-                builder.addInputSlot(4 + col * 20, 4 + row * 20).addItemStack(stack);
-                index++;
-            }
-            builder.addOutputSlot(152, 4).addItemStack(recipe.controller());
-        }
-
-        @Override
-        public void draw(IntegrationContent.StructureRecipe recipe, IRecipeSlotsView slots,
-                         GuiGraphics guiGraphics, double mouseX, double mouseY) {
-            arrow.draw(guiGraphics, 128, 5);
-            var font = Minecraft.getInstance().font;
-            guiGraphics.drawString(font, Component.literal(recipe.type().sizeText()), 4, 50, 0x404040, false);
-            guiGraphics.drawString(font, Component.translatable("jei.ad_astra_dyson.structure.total_short",
-                    IntegrationContent.structureBlockCount(recipe.type())), 4, 62, 0x404040, false);
-        }
-    }
 }

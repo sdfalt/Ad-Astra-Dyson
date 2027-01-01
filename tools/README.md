@@ -24,7 +24,7 @@
 | `pipe_models.py` | 能量管道的方块模型与方块状态（倒角管体、端口状态） | 被 `generate_data.py` 调用；改管道外观改这里 |
 | `gen_m1.py` | M1 资源：M1 贴图/方块状态/模型、语言（合并更新）、配方、掉落表、标签、矿物世界生成、旧空间站维度 | 只替换同名文件；`update_lang()` 以 **合并** 方式写入 `lang/*.json`（保留手工新增键，但会覆盖同名的 ZH/EN 字典键） |
 | `gen_conveyor.py` | 重载传送带模型/贴图、转台圆盘贴图 `turntable_disc.png`，并向语言文件合并传送带/转台文案 | 只动传送带、圆盘贴图与 lang；`ZH_UPDATES`/`EN_UPDATES` 被 `gen_m1.update_lang()` 引用；其中的结构/端口 JEI 信息模板已与当前语言文件同步，改语言文案时记得两边一起改 |
-| `gen_gui.py` | 12 张 256×256 GUI 面板贴图（`textures/gui/*.png`）与 `docs/M1_gui_preview.png` | 只画背景框/槽位/能量条/进度条；频道输入框、发射条件按钮、发射台/接收模块旁的侧边信息框（`ControllerInfoPanel`）以及文字读数均由代码直接绘制，不需要改贴图；槽位/进度条等固定框坐标仍需与 `GuiLayout.java` 同步 |
+| `gen_gui.py` | 12 张 256×256 GUI 面板贴图（`textures/gui/*.png`）与 `docs/M1_gui_preview.png` | 只画背景框/槽位/能量条/进度条；频道输入框、发射条件按钮、发射台/接收模块旁的侧边信息框（`ControllerInfoPanel`）以及文字读数均由代码直接绘制，不需要改贴图；脚本头部的注释列出了这些代码绘制控件的坐标，改位置时需与 `GuiLayout.java` 同步；槽位/进度条等固定框坐标仍需与 `GuiLayout.java` 同步 |
 | `gen_dyson_sky.py` | 4 张戴森环天空贴图（`textures/environment/dyson_frame|sail|ring|station_ring.png`） | 纯 Python PNG 写入，无依赖 |
 | `gen_launch_vehicle.py` | `client/LaunchVehicleModel.java`、`textures/entity/rocket/launch_vehicle.png`、预览图 | **会重写 Java 源码**；改火箭模型几何/贴图改这里后重跑并编译 |
 | `report_stats.py` | 统计 Java/JSON/PNG/语言键数量并维护 README 的规模行 | `--update` 刷新、`--check` 校验（README 过期返回 1）；见下 |
@@ -38,9 +38,24 @@
   `gen_m1.py` 里的旧 `space_station` 维度不同）。
 - 配方中新增的控制器/材料配方（P0 之后陆续补充）、`data/ad_astra_dyson/recipe/controllers/` 等子目录。
 - Java 源码（除 `LaunchVehicleModel.java` 与 `ModRegistry.java` 的 M0 骨架外）全部手工维护；近期新增的关键手写类：
-  `util/LaunchRules`（发射条件纯逻辑）、`util/ChannelRules`（频道自动分配）、`entity/RocketCollisionEntity` + `client/RocketCollisionRenderer`
-  （发射台停放火箭的碰撞实体与空渲染器，需在 `ModEntities`/`ClientRenderers` 注册）、`client/ControllerInfoPanel`（控制器界面旁的信息框）。
-- 配置项 `rocketCargoFuelCapacity`、`stationFuelCapacity` 定义在 `Config.java`，JEI 文案中的容量数字写的是默认值（并注明配置项名），改默认值时要同步语言文件。
+  `util/LaunchRules`（发射条件纯逻辑）、`util/ChannelRules`（频道空闲查找与成型/冲突时的自动分配 `assignOnFormation`）、
+  `util/ReceiverFuelRules`（接收模块燃料罐剩余空间、卸货量、单次可送达量的纯逻辑）、
+  `entity/RocketCollisionEntity` + `client/RocketCollisionRenderer`（发射台停放火箭的碰撞实体与空渲染器，需在 `ModEntities`/`ClientRenderers` 注册）、
+  `client/ControllerInfoPanel`（控制器界面旁的信息框，宽 128 px、内边距/行高/换行宽度与摆放位置 `infoPanelX/Y` 定义在 `GuiLayout.INFO_PANEL_*`，
+  窗口过窄时先放右侧、再放左侧、最后夹回屏幕内）、`client/ControllerInfoContent`（侧边信息框文字、载荷槽 tooltip、状态行完整提示）、
+  `blockentity/ControllerGuiData`（控制器 `containerData()` 与按 kind 的 aux 数值）、
+  `compat/jei/JeiCategories` + `compat/jei/JeiTransferHandlers`（JEI 配方分类与 + 按钮传输处理器，从 `AdAstraJeiPlugin` 拆出）。
+- **JEI 排除区域**：`AdAstraJeiPlugin.registerGuiHandlers` 为 `ControllerScreen` 注册 `IGuiContainerHandler#getGuiExtraAreas`，
+  返回 `ControllerScreen.infoPanelArea()`（屏幕坐标 `Rect2i`，按侧边信息框换行后的高度计算），JEI 据此把物品列表让开；
+  修改侧边信息框宽度/位置只需改 `GuiLayout.INFO_PANEL_*`，JEI 会跟着变。
+- **控制器容器数据索引**：`GuiLayout.C_DATA_COUNT = 22`，在 `C_CHANNEL=17`、`C_LAUNCH_MODE=18` 之后新增
+  `C_ANIM_TICKS=19`（发射台 `liftTicks` / 接收模块 `arrivalTicks`）、`C_INBOUND_CARGO=20`（待卸载荷数）、
+  `C_INBOUND_FUEL=21`（待卸燃料 mB）；`ControllerGuiData` 与 `ControllerScreen` 必须同步。
+- **Jade 服务端数据键**（`ProjectionJadePlugin.ControllerDataProvider` → `JadeControllerCompat`）：
+  `Formed`、`Reason`、`Energy`/`MaxEnergy`、`Channel`、`LaunchMode`、`Propellant`/`PropellantCap`、
+  `CargoFuel`/`CargoFuelCap`、`Fuel`/`FuelCap`、`InboundCargo`、`InboundFuel`、`TooHot`（燃料塔在太阳空间站）。
+- 配置项 `rocketCargoFuelCapacity`、`stationFuelCapacity` 定义在 `Config.java`，JEI 文案中的容量数字写的是默认值（并注明配置项名），改默认值时要同步语言文件；
+  其中 `stationFuelCapacity` 由 `ControllerBlockEntity.serverTick` 每 tick 对比并 `setCapacity`，改配置后已建好的接收模块下一 tick 生效（`rocketCargoFuelCapacity` 在装油/判定时实时读取）。
 
 ## 统计脚本
 

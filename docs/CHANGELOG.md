@@ -426,3 +426,41 @@
   `Done (2.291s)!`、无 ERROR/异常；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,064,256 字节，sha256
   `0d0b70950924de05d18a13d26b5a8b491c5363c7fc8df0ca21ece59e94162a24`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   JEI 让位效果待玩家实机确认。
+
+### P1–P3 收尾（2027-01-01 12:40–13:00，用户确认 P1 第 1 项后要求做完全部 P1/P2/P3）
+
+- **频道自动分配反馈（P1-2）**：抽出纯逻辑 `ChannelRules.assignOnFormation(current, wasFormed, conflict, max, occupied)`
+  （新建/重建从 0 扫描；已成型且无冲突保留原频道；冲突时改到最小空闲频道；无空闲保留原值）。`ControllerBlockEntity.validate`
+  在频道因成型/冲突被改动时向 64 格内玩家发送动作栏「频道已自动设为 N」；冲突且无空闲频道时只提示一次
+  「没有空闲频道可分配，保留当前频道 N」（新增 `message.ad_astra_dyson.channel.auto` / `channel.no_free`）。
+  旧存档不冲突的控制器仍保留原频道，重建则按需求从 0 重扫。
+- **侧边信息框收尾（P1-3）**：
+  - 几何常量移入 `GuiLayout`（`INFO_PANEL_WIDTH/PAD/LINE_HEIGHT/TEXT_WIDTH/infoPanelHeight/infoPanelX/infoPanelY`）：
+    右侧放不下放左侧，两侧都放不下时夹回屏幕内（纵向同理），`ControllerScreen.infoPanelArea()` 与 `ControllerInfoPanel` 共用。
+  - 接收模块侧边信息框新增「到达阶段（到达中 / 正在卸货 / 返航中）」与「待卸载荷 ×N / 待卸燃料 x mB」行；
+    发射台侧边信息框在升降动画期间新增「运载火箭升空/返航中」行。容器数据新增 `C_ANIM_TICKS=19`、`C_INBOUND_CARGO=20`、
+    `C_INBOUND_FUEL=21`（`C_DATA_COUNT` 19→22），`ControllerGuiData` 统一提供。
+  - 主面板状态行（140 px 截断）悬停时显示完整文本：发射台状态/倒计时、燃料塔「温度过高，无法生产」。
+- **Jade 补充（P1-3）**：`ProjectionJadePlugin.ControllerDataProvider` 新增服务端数据 `LaunchMode`、`Propellant/PropellantCap`、
+  `CargoFuel/CargoFuelCap`、`Fuel/FuelCap`、`InboundCargo`、`InboundFuel`、`TooHot`；`JadeControllerCompat` 显示发射条件、
+  发射台火箭推进剂/货运燃料、接收模块燃料与待卸队列、燃料塔在太阳空间站的「温度过高，无法生产」（新增
+  `jade.ad_astra_dyson.controller.inbound_cargo/inbound_fuel`）。
+- **发射条件与配置（P1-4）**：`gui.ad_astra_dyson.launch_pad.mode.tooltip` 与 JEI 发射台信息页补充说明「满载燃料」只检查货运燃料罐、
+  带部分载荷也会发射，「满载负荷+燃料」要求两者都满（中英同步）；接收模块燃料罐容量 `stationFuelCapacity` 由
+  `ControllerBlockEntity.serverTick` 每 tick 对比并 `setCapacity`，改配置后已建好的接收模块下一 tick 生效（`rocketCargoFuelCapacity`
+  原本就在装油/判定时实时读取）。顺手删除 `getUpdateTag` 中重复写入的 `Channel`/`LaunchMode`。
+- **P2 文档/生成器**：`tools/gen_gui.py` 头部注释列出代码绘制控件（频道框 50,59 36×12、设定按钮 88,59 24×12、
+  发射条件按钮 116,59 56×12、进度条复用为燃料条/倒计时、128 px 侧边信息框与 JEI 排除区域）及坐标来源；
+  `tools/README.md` 补充 `ControllerInfoPanel`/JEI 排除区域、`ChannelRules.assignOnFormation`、`ReceiverFuelRules`、
+  `ControllerGuiData`/`ControllerInfoContent`/`JeiCategories`/`JeiTransferHandlers`、22 个容器数据槽与 Jade 服务端数据键；
+  README 更新侧边信息框/频道提示/Jade/接收模块界面描述与已知缺口（实机确认项、本轮待确认项、长期缺口、重构行数）。
+- **P3 测试/重构**：新增纯逻辑 `util/ReceiverFuelRules`（剩余空间/卸货量/单次可送达量）并让 `fuelSpace()`、`StationReceiverLogic` 卸油、
+  `SpaceStationHelper.launch` 送达量统一走它；`SelfTest` 新增 `channelAssignment`（8 项）、`receiverFuelRules`（10 项）、
+  `infoPanelGeometry`（12 项）并更新容器数据布局检查、语言键扫描扩展到 `message.*`（现 176 项通过）。
+  类拆分：`ControllerBlockEntity` 1412→1362 行（`ControllerGuiData` 承担 `containerData()` 与 aux 分支）、
+  `ControllerScreen` 582→513 行（`ControllerInfoContent` 承担侧边信息框/载荷槽/状态行文本）、
+  `AdAstraJeiPlugin` 631→250 行（`JeiCategories` 承担配方分类，`JeiTransferHandlers` 承担 + 按钮传输处理器）。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 176/176）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.457s)!`、0 ERROR；中英文各 399 键且键集一致；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,073,591 字节，
+  sha256 `f51993be9ddeb9ae05b8aedb6f663fef80b541f762a9ab85e7649773d982bd57`，`.sha256` 与测试服 `mods/` 已同步，
+  README 规模行已刷新。仍无 gametest，EMI 未实测，新增 UI/Jade 文案待玩家客户端确认。
