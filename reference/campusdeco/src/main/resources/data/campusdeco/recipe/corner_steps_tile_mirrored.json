@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:crafting_shapeless",
-  "category": "building",
-  "ingredients": [
-    { "item": "campusdeco:corner_steps" },
-    { "item": "minecraft:white_terracotta" }
-  ],
-  "result": { "id": "campusdeco:corner_steps_tile_mirrored", "count": 1 }
-}

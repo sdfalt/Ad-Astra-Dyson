@@ -303,24 +303,22 @@ M0 骨架记录保留在 [docs/M0_REPORT.md](docs/M0_REPORT.md)。
 ## 构建
 
 ```bash
-export JAVA_HOME="D:\\java1"          # 任意 JDK 21 即可
-export GRADLE_USER_HOME="/e/workspace/gh"
-./gradlew build --offline             # 编译 + 打包 + 运行 selfTest 自检
-./gradlew selfTest --offline          # 只跑自检（PackedData / 太阳环 / 布局 / 语言键）
-./gradlew runServer --offline         # 服务端冒烟（需要把 4 个前置放进 run/server/mods）
-./gradlew runGameTestServer --offline # 世界级 GameTests（会自动先跑 checkGameTestPrerequisites 检查 run/gametest/mods 的 4 个前置与 eula.txt）
+./gradlew build              # 编译 + 打包 + 运行 selfTest 自检（需要 JDK 21）
+./gradlew selfTest           # 只跑 237 项纯逻辑自检
+./gradlew runServer          # 服务端冒烟（需要把 4 个 Ad Astra 前置放进 run/server/mods）
+./gradlew runGameTestServer  # 21 项世界级 GameTests（自动先检查 run/gametest/mods 前置与 eula.txt）
+# 离线构建示例：
+# ./gradlew build --offline -PlocalMavenMirror=/path/to/mirror   # 或设置环境变量 LOCAL_MAVEN_MIRROR
 ```
 
-离线环境默认使用 `E:/workspace/m2seed` 本地 Maven 镜像（`build.gradle` 把 `maven.neoforged.net` 重定向过去）；
-镜像在别处时用 `-PlocalMavenMirror=/path/to/mirror` 或环境变量 `LOCAL_MAVEN_MIRROR` 覆盖。
-JDK 21 由 `JAVA_HOME` 提供（`gradle.properties` 里写死的 `org.gradle.java.home` 已移除）。
+Jade / JEI / EMI 是 `compileOnly` 可选集成：默认从 Maven（BlameJared / TerraformersMC / Modrinth）解析；
+离线时把对应 API jar 放进 `libs/`（已 gitignore，优先使用本地文件）即可。
+JDK 21 由 `JAVA_HOME` 提供；离线镜像通过 `-PlocalMavenMirror` 或环境变量 `LOCAL_MAVEN_MIRROR` 指定。
 
-## 多人测试服
+## 多人测试环境（本地，不随仓库分发）
 
-`E://adastra_test_server` 是从 `D://NFV26 8 62\NeoF20261122` 只读复制出来的专用测试服（NeoForge 21.1.265 原样、未升级，D 盘原服未改动）：
-152 个原模组 + `mods/ad_astra_dyson-0.21.0beta.jar`（即 `dist/ad_astra_dyson-0.21.0beta.jar`），`online-mode=false`、端口 25565、出生点保护关闭。
-启动方式、控制台 `op` / `gamemode` 命令、双客户端要求与 13 项多人测试清单见 `E://adastra_test_server//README_TEST.md`；
-首次启动验证日志见 `E://adastra_test_server//logs//first_boot_verify.log`（`Done (20.074s)`，本模组加载正常，状态查询正常）。
+在本地专用测试服（152 个原模组 + 发布产物 `ad_astra_dyson-0.21.0beta.jar`，`online-mode=false`、端口 25565、出生点保护关闭）中验证过：
+双人同步、太阳环共享进度、21 亿发电预算、跨维度强加载、`stop` 重启持久化、并发操作、拆结构、日志无异常等 13 项多人清单。
 
 ## 已知缺口 / 待办
 

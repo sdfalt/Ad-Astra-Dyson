@@ -74,6 +74,9 @@ repositories {
             url = localMavenMirrorDir.toURI()
         }
     }
+    maven { url = 'https://maven.blamejared.com' }            // JEI (compileOnly, optional)
+    maven { url = 'https://maven.terraformersmc.com/releases/' } // EMI (compileOnly, optional)
+    maven { url = 'https://api.modrinth.com/maven' }         // Jade (compileOnly, optional)
     mavenCentral()
 }
 
@@ -89,10 +92,16 @@ configurations.configureEach {
 }
 
 // Optional Jade / JEI / EMI integrations: compile against bundled API jars, none required at runtime.
+// Optional compile-time integrations: prefer a jar dropped into libs/ (git-ignored, handy offline),
+// otherwise resolve the same version from Maven. None of them is required at runtime.
+def optionalCompile = { String localName, String coordinate ->
+    def local = file("libs/${localName}")
+    return local.exists() ? files(local) : coordinate
+}
 dependencies {
-    compileOnly files('libs/jade-1.21.1-neoforge-15.10.6.jar')
-    compileOnly files('libs/jei-1.21.1-neoforge-19.71.0.475.jar')
-    compileOnly files('libs/emi-1.1.24+1.21.1+neoforge.jar')
+    compileOnly optionalCompile('jade-1.21.1-neoforge-15.10.6.jar', 'maven.modrinth:jade:15.10.6+neoforge')
+    compileOnly optionalCompile('jei-1.21.1-neoforge-19.71.0.475.jar', 'mezz.jei:jei-1.21.1-neoforge:19.71.0.475')
+    compileOnly optionalCompile('emi-1.1.24+1.21.1+neoforge.jar', 'dev.emi:emi-neoforge:1.1.24+1.21.1')
 }
 
 // maven.neoforged.net is unreachable from the build machine. Redirect the repository added by
