@@ -43,7 +43,10 @@
   `entity/RocketCollisionEntity` + `client/RocketCollisionRenderer`（发射台停放火箭的碰撞实体与空渲染器，需在 `ModEntities`/`ClientRenderers` 注册）、
   `entity/TurntableCollisionEntity` + `client/TurntableCollisionRenderer`（转台 7×7×0.25 圆盘碰撞板与空渲染器，同样注册在 `ModEntities`/`ClientRenderers`，
   由 `TurntableLogic` 每 5 tick 维护，实体名语言键 `entity.ad_astra_dyson.turntable_collision`）、
-  `world/TurntableRouting`（转台几何/连通/旧层检测，从 `PayloadRouting` 拆出）、`entity/PayloadHints`（载荷卡住原因提示，从 `PayloadModuleEntity` 拆出）、
+  `world/TurntableRouting`（转台几何/连通/旧层检测，从 `PayloadRouting` 拆出）、`world/ControllerChannels`（频道限幅/占用者/接收模块查找，
+  从 `ControllerBlockEntity` 拆出）、`blockentity/ControllerPersistence`（控制器 NBT 存取，从 `ControllerBlockEntity` 拆出）、
+  `entity/PayloadHints`（载荷卡住原因提示，从 `PayloadModuleEntity` 拆出）、`PayloadRouting.findRecoveryNode`（载荷失去轨道节点后的恢复搜索，
+  纯 `Predicate<BlockPos>` 形式可自检）、
   `client/ControllerInfoPanel`（控制器界面旁的信息框，宽 128 px、内边距/行高/换行宽度与摆放位置 `infoPanelX/Y` 定义在 `GuiLayout.INFO_PANEL_*`，
   窗口过窄时先放右侧、再放左侧、最后夹回屏幕内）、`client/ControllerInfoContent`（侧边信息框文字、载荷槽 tooltip、状态行完整提示）、
   `blockentity/ControllerGuiData`（控制器 `containerData()` 与按 kind 的 aux 数值）、

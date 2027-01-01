@@ -52,6 +52,9 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     /** Channel sent to the server and not yet echoed back by the synced container data (-1 = none). */
     private int pendingChannel = -1;
     private long pendingChannelUntil;
+    /** Turntable side-panel lines cached for the current client game tick (world scans are cheap but not free). */
+    private long turntableInfoTick = Long.MIN_VALUE;
+    private List<Component> turntableInfoCache = List.of();
 
     public ControllerScreen(ControllerMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
@@ -371,6 +374,10 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     /** Lines shown in the side information box next to the GUI. */
     private List<Component> infoPanelLines(PackedData.View d) {
         if (kind == MultiblockType.Kind.TURNTABLE) {
+            long gameTime = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : Long.MIN_VALUE;
+            if (gameTime != Long.MIN_VALUE && gameTime == turntableInfoTick && !turntableInfoCache.isEmpty()) {
+                return turntableInfoCache;
+            }
             int outputStatus = -1;
             boolean legacyBelts = false;
             if (minecraft != null && minecraft.level != null
@@ -381,7 +388,13 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             }
             int rotateCost = ControllerBlockEntity.rotateCost(1);
             boolean hasEnergy = d.get(GuiLayout.C_ENERGY) >= rotateCost;
-            return ControllerInfoContent.turntableInfoLines(d, outputStatus, legacyBelts, hasEnergy, rotateCost);
+            List<Component> lines = ControllerInfoContent.turntableInfoLines(d, outputStatus, legacyBelts,
+                    hasEnergy, rotateCost);
+            if (gameTime != Long.MIN_VALUE) {
+                turntableInfoTick = gameTime;
+                turntableInfoCache = lines;
+            }
+            return lines;
         }
         return ControllerInfoContent.infoPanelLines(kind, d, menu.getSlot(0).getItem());
     }

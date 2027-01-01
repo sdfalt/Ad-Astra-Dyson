@@ -62,6 +62,7 @@ public final class SelfTest {
         infoPanelGeometry();
         turntableAlignment();
         turntableGeometry();
+        payloadRecovery();
         System.out.println();
         System.out.println("SelfTest: " + passed + " passed, " + failures.size() + " failed");
         for (String failure : failures) {
@@ -390,6 +391,29 @@ public final class SelfTest {
         check("disc surface matches disc top",
                 Math.abs(TurntableRouting.turntableSurfaceOffset()
                         - (TurntableRouting.DISC_OFFSET_Y + TurntableRouting.DISC_THICKNESS)) < 1e-9);
+    }
+
+    // ---- payload recovery when its rail node disappears --------------------------------------
+
+    private static void payloadRecovery() {
+        BlockPos near = new BlockPos(10, 70, 10);
+        check("recovery keeps a valid node", near.equals(
+                PayloadRouting.findRecoveryNode(near, p -> p.equals(near))));
+        BlockPos adjacent = new BlockPos(11, 70, 10);
+        check("recovery checks immediate neighbours", adjacent.equals(
+                PayloadRouting.findRecoveryNode(near, p -> p.equals(adjacent))));
+        BlockPos below = new BlockPos(10, 69, 10);
+        check("recovery checks one layer below", below.equals(
+                PayloadRouting.findRecoveryNode(near, p -> p.equals(below))));
+        BlockPos outerRow = new BlockPos(14, 70, 10);
+        check("recovery finds belt on broken turntable outer row", outerRow.equals(
+                PayloadRouting.findRecoveryNode(near, p -> p.equals(outerRow))));
+        BlockPos diagonal = new BlockPos(12, 70, 12);
+        check("recovery searches rings up to radius 4", diagonal.equals(
+                PayloadRouting.findRecoveryNode(near, p -> p.equals(diagonal))));
+        BlockPos tooFar = new BlockPos(15, 70, 10);
+        check("recovery ignores nodes beyond radius 4", PayloadRouting.findRecoveryNode(near, p -> p.equals(tooFar)) == null);
+        check("recovery returns null when nothing is near", PayloadRouting.findRecoveryNode(near, p -> false) == null);
     }
 
     // ---- language files ----------------------------------------------------------------------

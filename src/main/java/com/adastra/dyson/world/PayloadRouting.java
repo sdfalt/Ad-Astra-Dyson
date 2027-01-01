@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
 
 /**
  * Routing for physical payload modules on the heavy-load track.
@@ -154,6 +155,42 @@ public final class PayloadRouting {
      */
     public static boolean isNodeOccupied(ServerLevel level, BlockPos node) {
         return PayloadOccupancy.isOccupied(level, node);
+    }
+
+    /**
+     * Finds a rail node to re-seat a payload whose current node disappeared (belt or turntable
+     * controller removed): the cell itself, its 6 neighbours, then horizontal rings of radius
+     * 2..4 on the same layer and one above/below. This lets a payload sitting on a removed belt
+     * roll onto a nearby belt and a payload on a broken turntable disc re-seat onto a belt four
+     * cells away instead of floating in place forever. Pure predicate form for self tests.
+     */
+    @Nullable
+    public static BlockPos findRecoveryNode(BlockPos near, Predicate<BlockPos> isRailNode) {
+        if (isRailNode.test(near)) {
+            return near;
+        }
+        for (Direction dir : Direction.values()) {
+            BlockPos candidate = near.relative(dir);
+            if (isRailNode.test(candidate)) {
+                return candidate;
+            }
+        }
+        for (int radius = 2; radius <= 4; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) {
+                        continue;
+                    }
+                    for (int dy : new int[]{0, -1, 1}) {
+                        BlockPos candidate = near.offset(dx, dy, dz);
+                        if (isRailNode.test(candidate)) {
+                            return candidate;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /** Spawns a physical payload module resting on a rail node. Returns null if invalid or occupied. */

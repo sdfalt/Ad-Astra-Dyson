@@ -11,7 +11,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** Entity types: physical payload modules travelling on the heavy-load track. */
+/** Entity types: physical payload modules travelling on the heavy-load track and the invisible collision entities of the parked launch vehicle and the turntable disc. */
 public final class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITIES =
             DeferredRegister.create(Registries.ENTITY_TYPE, AdAstraDyson.MOD_ID);

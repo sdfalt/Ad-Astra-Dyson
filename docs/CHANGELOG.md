@@ -537,3 +537,25 @@
 - **验证**：`./gradlew build --offline` 通过（`selfTest` 213/213）；带 4 前置的 `./gradlew runServer --offline` 冒烟
   `Done (2.749s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,083,861 字节，sha256
   `adb6784a5ff9419d0bc3eb0339a12b0ffde0ad8ed79b8f87ebb38fd26dda40a8`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+
+### P2+P3 收尾：清理、载荷恢复增强、控制器持久化/频道拆分与自检扩展（2027-01-01 13:59，用户确认转台界面正常后）
+
+- **载荷失去支撑后的恢复增强**：新增纯函数 `PayloadRouting.findRecoveryNode(near, isRailNode)`（自身格 → 6 邻格 → 同层半径 2~4 圆环与上下各一层），
+  `PayloadModuleEntity.plan()` 改用它：圆盘上的载荷在控制器被拆后会重新落到 4 格外的外圈传送带上，孤立传送带被拆时也能吸附到附近轨道；
+  4 格内无轨道节点时仍原地保留，可用载荷拆解器右键拆除回收（用户指出已有该工具）。
+- **P2 清理**：`TurntableRouting` 复用 `outerRowOffsets` 重写 `entryRailPositions`/`exitRailPositions`/`legacyBeltsOnControllerLayer`（去掉三处重复外圈计算），
+  `turntableYaw` 改用正常 `MultiblockType` 导入；`ModEntities` 类注释更新为载荷模块 + 发射车/转台碰撞实体；
+  `ControllerScreen` 的转台侧边信息框按客户端游戏刻缓存（`turntableInfoTick`/`turntableInfoCache`，避免渲染与 JEI 每帧重复扫世界）。
+- **P3 拆分**：
+  - `blockentity/ControllerPersistence`（127 行）：控制器 `saveAdditional`/`loadAdditional` 的全部 NBT 存取（能量、进度、动画计时、频道/发射条件、
+    转台侧别/角度、载荷/火箭槽、待输出/待卸队列、流体罐）迁出，相关字段改包内可见；
+  - `world/ControllerChannels`（70 行）：`clamp`、`findOwner`（同类频道占用者）、`findStationReceiver`、`hasStationReceiver` 迁出，
+    `ControllerBlockEntity` 保留同名静态委托保持调用方不变；`ControllerBlockEntity` 1372→1244 行。
+  - `SelfTest` 扩展到 220 项：新增 `payloadRecovery`（7 项：合法节点、相邻格、下一层、圆盘外圈 4 格、半径 3 对角、超距返回空、无节点返回空）。
+- **P3-11 长期缺口按用户意见收敛**：不再要求旧存档批量迁移（模组尚未正式发布）与独立游戏内手册；仅保留 EMI 未实测、只有中/英文、
+  生存数值节奏待玩家反馈；gametest 仍未引入（离线 ModDevGradle 未配置 gameTestServer 与结构模板），真实世界连通/旧层提示仍靠实机验证。
+- **文档**：`tools/README.md` 补 `ControllerPersistence`/`ControllerChannels`/`findRecoveryNode`；README 载荷恢复说明、确认状态（转台侧边信息框/碰撞板/缩短提示已确认正常）、
+  缺口收敛与重构行数更新。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 220/220）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.084s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,087,608 字节，sha256
+  `4b92f4b5051f1d2cd175c5e365d463a0ec5796aea4c5a80da1358a43cf53e009`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。

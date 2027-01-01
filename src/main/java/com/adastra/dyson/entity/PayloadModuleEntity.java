@@ -181,20 +181,10 @@ public class PayloadModuleEntity extends Entity {
     private void plan(ServerLevel level) {
         if (!PayloadRouting.isRailNode(level, currentNode)) {
             // The belt/controller under the payload was removed: try to re-seat it on a rail node
-            // at or next to its current position so it never stays frozen and blocking forever.
-            BlockPos near = blockPosition();
-            BlockPos recovered = null;
-            if (PayloadRouting.isRailNode(level, near)) {
-                recovered = near;
-            } else {
-                for (Direction dir : Direction.values()) {
-                    BlockPos candidate = near.relative(dir);
-                    if (PayloadRouting.isRailNode(level, candidate)) {
-                        recovered = candidate;
-                        break;
-                    }
-                }
-            }
+            // at, next to, or up to 4 cells away from its current position (e.g. the outer belt row
+            // of a broken turntable) so it never stays frozen and blocking forever.
+            BlockPos recovered = PayloadRouting.findRecoveryNode(blockPosition(),
+                    candidate -> PayloadRouting.isRailNode(level, candidate));
             if (recovered == null) {
                 return;
             }

@@ -20,6 +20,7 @@ import com.adastra.dyson.util.ModEnergyStorage;
 import com.adastra.dyson.util.PayloadHolder;
 import com.adastra.dyson.util.PayloadModules;
 import com.adastra.dyson.util.ReceiverFuelRules;
+import com.adastra.dyson.world.ControllerChannels;
 import com.adastra.dyson.world.ControllerIndex;
 import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadRouting;
@@ -123,7 +124,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     /** Docking ports currently published to the {@link ControllerIndex}. */
     private List<BlockPos> indexedPorts = List.of();
     private MultiblockValidator.Reason status = MultiblockValidator.Reason.NONE;
-    private int checkCooldown;
+    int checkCooldown;
     int outputHintCooldown;
     private Map<HatchKind, List<BlockPos>> hatches = new EnumMap<>(HatchKind.class);
 
@@ -176,9 +177,9 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     /** Remaining ticks of the station receiver arrival animation (0 when idle). */
     int arrivalTicks;
     /** Last synced "a launch vehicle is docked in this pad" flag, used by the client renderer. */
-    private boolean syncedHasRocket;
+    boolean syncedHasRocket;
     /** True while loading saved data: suppresses block updates triggered by slot changes. */
-    private boolean suppressSync;
+    boolean suppressSync;
     int activeModule = -1;
     ItemStack pendingOutput = ItemStack.EMPTY;
     final List<ItemStack> pendingOutputs = new ArrayList<>();
@@ -190,16 +191,16 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     FluidTank o2Tank;
     FluidTank fuelTank;
     /** Turntable sides relative to controller facing: 0 = facing (back), 1 = clockwise, 2 = front (controller), 3 = counter-clockwise. */
-    private int turntableInput = 2;
-    private int turntableOutput = 0;
-    private int turntableAngle;
+    int turntableInput = 2;
+    int turntableOutput = 0;
+    int turntableAngle;
     /**
      * Cargo channel (0..{@link #CHANNEL_MAX}) of a launch pad / station receiver. A launch pad only
      * delivers to a station receiver on the same channel, so several pads and receivers can coexist.
      */
-    private int channel = CHANNEL_MIN;
+    int channel = CHANNEL_MIN;
     /** Launch condition mode of a launch pad (see {@link LaunchRules}). */
-    private int launchMode = LaunchRules.DEFAULT_MODE;
+    int launchMode = LaunchRules.DEFAULT_MODE;
     /** True after the "no free channel" action-bar notice was sent for the current conflict. */
     private boolean channelConflictNotified;
 
@@ -296,7 +297,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
 
     /** Clamps a channel value to the valid 0..{@link #CHANNEL_MAX} range. */
     public static int clampChannel(int value) {
-        return Math.max(CHANNEL_MIN, Math.min(CHANNEL_MAX, value));
+        return ControllerChannels.clamp(value);
     }
 
     /** Sets the cargo channel, clamped to 0..{@link #CHANNEL_MAX}; returns true when it changed. */
@@ -311,24 +312,11 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return true;
     }
 
-    /**
-     * Finds another formed controller of the same kind (launch pad or station receiver) in any
-     * loaded dimension that already uses {@code channel}; used so one channel can only be assigned
-     * once per role (one launch pad and one station receiver per channel).
-     */
+    /** Finds another formed controller of the same kind already using {@code channel} (see {@link ControllerChannels}). */
     @Nullable
     public static ControllerBlockEntity findChannelOwner(MinecraftServer server, MultiblockType.Kind kind,
                                                          int channel, @Nullable ControllerBlockEntity except) {
-        if (kind != MultiblockType.Kind.LAUNCH_PAD && kind != MultiblockType.Kind.STATION_RECEIVER) {
-            return null;
-        }
-        for (ControllerBlockEntity candidate : ControllerIndex.of(server).controllers(kind)) {
-            if (candidate != null && candidate != except && !candidate.isRemoved() && candidate.isFormed()
-                    && candidate.type.kind == kind && candidate.channel == channel) {
-                return candidate;
-            }
-        }
-        return null;
+        return ControllerChannels.findOwner(server, kind, channel, except);
     }
 
     /** Launch condition mode of a launch pad (see {@link LaunchRules}). */
@@ -637,31 +625,15 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         }
     }
 
-    /**
-     * First formed space station receiver in the given level listening on {@code channel}, or null
-     * when none is built on that channel.
-     */
+    /** First formed space station receiver on {@code channel} (see {@link ControllerChannels}). */
     @Nullable
     public static ControllerBlockEntity findStationReceiver(ServerLevel station, int channel) {
-        for (ControllerBlockEntity candidate : ControllerIndex.of(station).stationReceivers(station.dimension())) {
-            if (candidate != null && !candidate.isRemoved() && candidate.isFormed()
-                    && candidate.type.kind == MultiblockType.Kind.STATION_RECEIVER
-                    && candidate.level == station && candidate.channel == channel) {
-                return candidate;
-            }
-        }
-        return null;
+        return ControllerChannels.findStationReceiver(station, channel);
     }
 
     /** True when the given level has at least one formed space station receiver on any channel. */
     public static boolean hasStationReceiver(ServerLevel station) {
-        for (ControllerBlockEntity candidate : ControllerIndex.of(station).stationReceivers(station.dimension())) {
-            if (candidate != null && !candidate.isRemoved() && candidate.isFormed()
-                    && candidate.type.kind == MultiblockType.Kind.STATION_RECEIVER && candidate.level == station) {
-                return true;
-            }
-        }
-        return false;
+        return ControllerChannels.hasStationReceiver(station);
     }
 
     /** Free cargo-fuel capacity of a station receiver (tank space minus fuel still queued for unloading). */
@@ -1260,113 +1232,13 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.putInt("Energy", energy.getEnergyStored());
-        tag.putInt("Progress", progress);
-        tag.putInt("MaxProgress", maxProgress);
-        tag.putInt("ActiveModule", activeModule);
-        tag.putBoolean("Formed", formed);
-        tag.putInt("LiftTicks", liftTicks);
-        tag.putInt("ArrivalTicks", arrivalTicks);
-        tag.putBoolean("HasRocket", !rocket.getStackInSlot(0).isEmpty());
-        tag.putInt("TurntableAngle", turntableAngle);
-        tag.putInt("TurntableInput", turntableInput);
-        tag.putInt("TurntableOutput", turntableOutput);
-        tag.putInt("Channel", channel);
-        tag.putInt("LaunchMode", launchMode);
-        if (!payload.getStackInSlot(0).isEmpty()) {
-            tag.put("Payload", payload.getStackInSlot(0).save(registries));
-        }
-        if (!rocket.getStackInSlot(0).isEmpty()) {
-            tag.put("Rocket", rocket.getStackInSlot(0).save(registries));
-        }
-        if (!pendingOutput.isEmpty()) {
-            tag.put("PendingOutput", pendingOutput.save(registries));
-        }
-        if (!pendingOutputs.isEmpty()) {
-            ListTag list = new ListTag();
-            for (ItemStack stack : pendingOutputs) {
-                list.add(stack.save(registries));
-            }
-            tag.put("PendingOutputs", list);
-        }
-        if (!inboundCargo.isEmpty()) {
-            ListTag list = new ListTag();
-            for (ItemStack stack : inboundCargo) {
-                list.add(stack.save(registries));
-            }
-            tag.put("InboundCargo", list);
-        }
-        if (inboundFuel > 0) {
-            tag.putInt("InboundFuel", inboundFuel);
-        }
-        if (h2Tank != null) {
-            tag.put("H2", h2Tank.writeToNBT(registries, new CompoundTag()));
-            tag.put("O2", o2Tank.writeToNBT(registries, new CompoundTag()));
-        }
-        if (fuelTank != null) {
-            tag.put("Fuel", fuelTank.writeToNBT(registries, new CompoundTag()));
-        }
+        ControllerPersistence.save(this, tag, registries);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        suppressSync = true;
-        energy.setEnergy(tag.getInt("Energy"));
-        progress = tag.getInt("Progress");
-        maxProgress = Math.max(1, tag.getInt("MaxProgress"));
-        activeModule = tag.getInt("ActiveModule");
-        formed = tag.getBoolean("Formed");
-        liftTicks = Math.max(0, tag.getInt("LiftTicks"));
-        arrivalTicks = Math.max(0, tag.getInt("ArrivalTicks"));
-        turntableAngle = Math.floorMod(tag.getInt("TurntableAngle"), 360);
-        if (tag.contains("TurntableOutput")) {
-            turntableOutput = Math.floorMod(tag.getInt("TurntableOutput"), 4);
-            turntableAngle = turntableOutput * 90;
-        } else {
-            turntableOutput = (turntableAngle / 90) % 4;
-        }
-        turntableInput = tag.contains("TurntableInput") ? Math.floorMod(tag.getInt("TurntableInput"), 4) : 2;
-        channel = clampChannel(tag.getInt("Channel"));
-        launchMode = LaunchRules.clampMode(tag.getInt("LaunchMode"));
-        checkCooldown = 0;
-        if (tag.contains("Payload")) {
-            payload.setStackInSlot(0, ItemStack.parseOptional(registries, tag.getCompound("Payload")));
-        }
-        if (tag.contains("Rocket")) {
-            rocket.setStackInSlot(0, ItemStack.parseOptional(registries, tag.getCompound("Rocket")));
-        }
-        pendingOutput = tag.contains("PendingOutput") ? ItemStack.parseOptional(registries, tag.getCompound("PendingOutput")) : ItemStack.EMPTY;
-        pendingOutputs.clear();
-        if (tag.contains("PendingOutputs")) {
-            ListTag list = tag.getList("PendingOutputs", Tag.TAG_COMPOUND);
-            for (Tag t : list) {
-                pendingOutputs.add(ItemStack.parseOptional(registries, (CompoundTag) t));
-            }
-        }
-        inboundFuel = Math.max(0, tag.getInt("InboundFuel"));
-        inboundCargo.clear();
-        if (tag.contains("InboundCargo")) {
-            ListTag list = tag.getList("InboundCargo", Tag.TAG_COMPOUND);
-            for (Tag t : list) {
-                ItemStack stack = ItemStack.parseOptional(registries, (CompoundTag) t);
-                if (!stack.isEmpty()) {
-                    inboundCargo.add(stack);
-                }
-            }
-        }
-        if (h2Tank != null) {
-            if (tag.contains("H2")) {
-                h2Tank.readFromNBT(registries, tag.getCompound("H2"));
-            }
-            if (tag.contains("O2")) {
-                o2Tank.readFromNBT(registries, tag.getCompound("O2"));
-            }
-        }
-        if (fuelTank != null && tag.contains("Fuel")) {
-            fuelTank.readFromNBT(registries, tag.getCompound("Fuel"));
-        }
-        syncedHasRocket = tag.getBoolean("HasRocket");
-        suppressSync = false;
+        ControllerPersistence.load(this, tag, registries);
     }
+
 }

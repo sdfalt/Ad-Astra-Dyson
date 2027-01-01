@@ -3,6 +3,7 @@ package com.adastra.dyson.world;
 import com.adastra.dyson.block.ControllerBlock;
 import com.adastra.dyson.block.HeavyRailBlock;
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
+import com.adastra.dyson.multiblock.MultiblockType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -131,13 +132,13 @@ public final class TurntableRouting {
      * input side; the turntable still leaves only toward its configured output side.
      */
     public static List<BlockPos> entryRailPositions(ControllerBlockEntity turntable) {
-        List<BlockPos> result = new ArrayList<>();
+        Direction facing = turntable.getBlockState().getValue(ControllerBlock.FACING);
+        BlockPos center = turntable.turntableCenter();
+        int railY = turntableRailY(turntable);
+        List<BlockPos> result = new ArrayList<>(28);
         for (int side = 0; side < 4; side++) {
-            Direction dir = sideDirection(turntable, side);
-            Direction tangent = dir.getClockWise();
-            BlockPos front = sideRailPos(turntable, side);
-            for (int t = -3; t <= 3; t++) {
-                result.add(front.relative(tangent, t));
+            for (BlockPos offset : outerRowOffsets(facing, side)) {
+                result.add(new BlockPos(center.getX() + offset.getX(), railY, center.getZ() + offset.getZ()));
             }
         }
         return result;
@@ -148,14 +149,12 @@ public final class TurntableRouting {
      * then the remaining cells of the outer row of that side (closest to the centre first).
      */
     public static List<BlockPos> exitRailPositions(ControllerBlockEntity turntable) {
-        Direction dir = exitDirection(turntable);
-        Direction tangent = dir.getClockWise();
-        BlockPos front = sideRailPos(turntable, turntable.turntableOutput());
-        List<BlockPos> result = new ArrayList<>();
-        result.add(front);
-        for (int t = 1; t <= 3; t++) {
-            result.add(front.relative(tangent, t));
-            result.add(front.relative(tangent, -t));
+        Direction facing = turntable.getBlockState().getValue(ControllerBlock.FACING);
+        BlockPos center = turntable.turntableCenter();
+        int railY = turntableRailY(turntable);
+        List<BlockPos> result = new ArrayList<>(7);
+        for (BlockPos offset : outerRowOffsets(facing, turntable.turntableOutput())) {
+            result.add(new BlockPos(center.getX() + offset.getX(), railY, center.getZ() + offset.getZ()));
         }
         return result;
     }
@@ -382,13 +381,11 @@ public final class TurntableRouting {
      */
     public static boolean legacyBeltsOnControllerLayer(Level level, ControllerBlockEntity turntable) {
         int legacyY = turntable.getBlockPos().getY();
+        Direction facing = turntable.getBlockState().getValue(ControllerBlock.FACING);
+        BlockPos center = turntable.turntableCenter();
         for (int side = 0; side < 4; side++) {
-            Direction dir = sideDirection(turntable, side);
-            Direction tangent = dir.getClockWise();
-            BlockPos front = turntable.turntableCenter().relative(dir, OUTER_ROW_DISTANCE);
-            for (int t = -3; t <= 3; t++) {
-                BlockPos flat = front.relative(tangent, t);
-                BlockPos probe = new BlockPos(flat.getX(), legacyY, flat.getZ());
+            for (BlockPos offset : outerRowOffsets(facing, side)) {
+                BlockPos probe = new BlockPos(center.getX() + offset.getX(), legacyY, center.getZ() + offset.getZ());
                 if (level.getBlockState(probe).getBlock() instanceof HeavyRailBlock) {
                     return true;
                 }
@@ -419,7 +416,7 @@ public final class TurntableRouting {
     /** Yaw a payload should have while resting on a turntable: aligned with the exit side. */
     public static float turntableYaw(Level level, BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof ControllerBlockEntity controller
-                && controller.type().kind == com.adastra.dyson.multiblock.MultiblockType.Kind.TURNTABLE) {
+                && controller.type().kind == MultiblockType.Kind.TURNTABLE) {
             return PayloadRouting.yawOfFacing(exitDirection(controller));
         }
         return 0.0F;
