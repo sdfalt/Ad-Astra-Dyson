@@ -15,6 +15,7 @@ import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.util.LaunchRules;
 import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadRouting;
+import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.TurntableRouting;
 import com.adastra.dyson.world.SolarStation;
 import net.minecraft.client.gui.GuiGraphics;
@@ -30,7 +31,6 @@ import net.minecraft.world.entity.player.Inventory;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /** Status screen for the eleven multiblock controllers. */
@@ -54,6 +54,7 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     private long pendingChannelUntil;
     /** Turntable world-derived status (output belts / legacy belts), re-scanned every 5 client ticks. */
     private long turntableWorldTick = Long.MIN_VALUE;
+    private long turntableWorldEpoch = Long.MIN_VALUE;
     private int cachedTurntableOutputStatus = -1;
     private boolean cachedTurntableLegacyBelts;
 
@@ -376,9 +377,11 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     private List<Component> infoPanelLines(PackedData.View d) {
         if (kind == MultiblockType.Kind.TURNTABLE) {
             long gameTime = minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : Long.MIN_VALUE;
+            long epoch = PayloadRouting.routeEpoch();
             if (gameTime != Long.MIN_VALUE && (turntableWorldTick == Long.MIN_VALUE || gameTime < turntableWorldTick
-                    || gameTime - turntableWorldTick >= 5)) {
+                    || gameTime - turntableWorldTick >= 5 || epoch != turntableWorldEpoch)) {
                 turntableWorldTick = gameTime;
+                turntableWorldEpoch = epoch;
                 cachedTurntableOutputStatus = -1;
                 cachedTurntableLegacyBelts = false;
                 if (minecraft != null && minecraft.level != null
@@ -462,79 +465,9 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
     }
 
     private void renderBarTooltips(GuiGraphics g, int mouseX, int mouseY) {
-        if (!menu.getCarried().isEmpty()) {
-            return;
-        }
-        int mx = mouseX - leftPos;
-        int my = mouseY - topPos;
-        PackedData.View d = PackedData.view(menu.data());
-        GuiLayout.Rect energy = GuiLayout.CONTROLLER_ENERGY;
-        if (energy.isInside(mx, my)) {
-            GuiRenderHelper.tooltip(g, List.of(Component.translatable("gui.ad_astra_dyson.tooltip.energy",
-                    GuiRenderHelper.exact(d.get(GuiLayout.C_ENERGY)),
-                    GuiRenderHelper.exact(d.get(GuiLayout.C_MAX_ENERGY)))), mouseX, mouseY);
-            return;
-        }
-        GuiLayout.Rect progress = GuiLayout.CONTROLLER_PROGRESS;
-        if (progress.isInside(mx, my)) {
-            if (kind == MultiblockType.Kind.LAUNCH_MATRIX || kind == MultiblockType.Kind.STATION_RECEIVER) {
-                GuiRenderHelper.tooltip(g, List.of(Component.translatable("gui.ad_astra_dyson.tooltip.fluid",
-                        GuiRenderHelper.fluidName(fuelFluidId(ModFluids.ROCKET_FUEL)),
-                        GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3)),
-                        GuiRenderHelper.exact(d.get(GuiLayout.C_TANK3_CAP)))), mouseX, mouseY);
-                return;
-            }
-            if (kind == MultiblockType.Kind.LAUNCH_PAD) {
-                int maxProgress = d.get(GuiLayout.C_MAX_PROGRESS);
-                if (maxProgress > 1) {
-                    GuiRenderHelper.tooltip(g, List.of(Component.translatable("gui.ad_astra_dyson.launch_pad.countdown",
-                            d.get(GuiLayout.C_PROGRESS), maxProgress)), mouseX, mouseY);
-                }
-                return;
-            }
-            List<Component> lines = new ArrayList<>(GuiRenderHelper.progressLines(
-                    d.get(GuiLayout.C_PROGRESS), d.get(GuiLayout.C_MAX_PROGRESS)));
-            if (!IntegrationContent.structureProcesses(menu.type()).isEmpty() && RecipeViewerCompat.isAvailable()) {
-                lines.add(Component.translatable("gui.ad_astra_dyson.structure_recipes.hint"));
-            }
-            GuiRenderHelper.tooltip(g, lines, mouseX, mouseY);
-            return;
-        }
-        if (kind == MultiblockType.Kind.FUEL_TOWER) {
-            GuiLayout.Rect[] tanks = GuiLayout.CONTROLLER_FUEL_TANKS;
-            ModFluids.Entry[] entries = {ModFluids.LIQUID_HYDROGEN, ModFluids.LIQUID_OXYGEN, ModFluids.ROCKET_FUEL};
-            for (int i = 0; i < tanks.length; i++) {
-                if (tanks[i].isInside(mx, my)) {
-                    int amount = d.get(i == 0 ? GuiLayout.C_TANK1 : i == 1 ? GuiLayout.C_TANK2 : GuiLayout.C_TANK3);
-                    int cap = d.get(i == 0 ? GuiLayout.C_TANK1_CAP : i == 1 ? GuiLayout.C_TANK2_CAP : GuiLayout.C_TANK3_CAP);
-                    GuiRenderHelper.tooltip(g, List.of(Component.translatable("gui.ad_astra_dyson.tooltip.fluid",
-                            GuiRenderHelper.fluidName(fuelFluidId(entries[i])),
-                            GuiRenderHelper.exact(amount), GuiRenderHelper.exact(cap))), mouseX, mouseY);
-                    return;
-                }
-            }
-        }
-        // Hovering the status row shows the complete text when it is clipped in the panel
-        // (launch pad status / countdown, fuel tower too hot).
-        if (d.get(GuiLayout.C_FORMED) != 0 && mx >= GuiLayout.CONTROLLER_TEXT_X
-                && mx < GuiLayout.CONTROLLER_TEXT_X + textWidth()
-                && my >= GuiLayout.CONTROLLER_LINE_PROGRESS_Y && my < GuiLayout.CONTROLLER_LINE_PROGRESS_Y + 9) {
-            boolean solarStation = minecraft != null && minecraft.level != null
-                    && SolarStation.isSolarStation(minecraft.level);
-            Component full = ControllerInfoContent.statusRowTooltip(kind, d, solarStation);
-            if (full != null) {
-                GuiRenderHelper.tooltip(g, List.of(full), mouseX, mouseY);
-                return;
-            }
-        }
-        // Hovering the status block while unformed shows the complete validation reason.
-        if (d.get(GuiLayout.C_FORMED) == 0) {
-            Component reason = ClientPayloadHandler.controllerStatus(menu.pos());
-            if (!reason.getString().isEmpty() && mx >= GuiLayout.CONTROLLER_TEXT_X
-                    && mx < GuiLayout.CONTROLLER_TEXT_X + textWidth()
-                    && my >= GuiLayout.CONTROLLER_LINE_STATUS_Y && my < GuiLayout.CONTROLLER_LINE_STATUS_Y + 9) {
-                g.renderTooltip(font, font.split(reason, 180), mouseX, mouseY);
-            }
-        }
+        boolean solarStation = minecraft != null && minecraft.level != null
+                && SolarStation.isSolarStation(minecraft.level);
+        ControllerTooltips.render(g, font, menu, kind, leftPos, topPos, textWidth(), solarStation, mouseX, mouseY);
     }
+
 }

@@ -46,8 +46,13 @@
   `world/TurntableRouting`（转台几何/连通/旧层检测，从 `PayloadRouting` 拆出）、`world/ControllerChannels`（频道限幅/占用者/接收模块查找，
   从 `ControllerBlockEntity` 拆出）、`blockentity/ControllerPersistence`（控制器 NBT 存取，从 `ControllerBlockEntity` 拆出）、
   `blockentity/ControllerInteraction`（载荷装货/接受/部署与右键交互，从 `ControllerBlockEntity` 拆出）、
+  `blockentity/ControllerStructure`（结构校验、转台占位/接口仓/接收模块/发射台索引与强加载管理，从 `ControllerBlockEntity` 拆出）、
+  `client/ControllerTooltips`（控制器界面悬停提示，从 `ControllerScreen` 拆出）、
+  `compat/emi/EmiCategories` + `compat/emi/EmiHandlers`（EMI 配方页与拖拽/填充处理器，从 `AdAstraEmiPlugin` 拆出）、
   `entity/PayloadHints`（载荷卡住原因提示，从 `PayloadModuleEntity` 拆出）、`PayloadRouting.findRecoveryNode`（载荷失去轨道节点后的恢复搜索，
-  纯 `Predicate<BlockPos>` 形式可自检，三参重载带路径阻挡检查）、`util/LaunchRules.modeLabelKey/modeFullKey`（发射条件模式语言键）、
+  纯 `Predicate<BlockPos>` 形式可自检，三参重载带路径阻挡检查，X→Z→Y 与 Z→X→Y 两条直角路径允许 L 形绕行）、
+  `PayloadRouting.routeEpoch()`（拓扑纪元，转台侧边信息框据此在传送带/控制器变化时立即刷新）、
+  `util/LaunchRules.modeLabelKey/modeFullKey`（发射条件模式语言键）、
   `TurntableRouting.pointsIntoDisc`（客户端/服务端通用的传送带是否指向圆盘纯几何判定，不依赖服务端索引）、
   `client/ControllerInfoPanel`（控制器界面旁的信息框，宽 128 px、内边距/行高/换行宽度与摆放位置 `infoPanelX/Y` 定义在 `GuiLayout.INFO_PANEL_*`，
   窗口过窄时先放右侧、再放左侧、最后夹回屏幕内）、`client/ControllerInfoContent`（侧边信息框文字、载荷槽 tooltip、状态行完整提示）、

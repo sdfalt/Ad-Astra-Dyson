@@ -605,3 +605,26 @@
   `Done (2.126s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,094,661 字节，sha256
   `ed15dda5b73d454a358deafe45d53f555d0e9b833739cc3cd0ccaa99c8a77ef4`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   EMI 让位效果、仅 EMI 时的进度条跳转与拖拽/填充待玩家客户端确认。
+
+### P1+P2+P3 收尾：绕行恢复、面板即时刷新、EMI/控制器类拆分（2027-01-01 14:59，用户确认 P1 全部项后）
+
+- **P1-3 恢复搜索支持 L 形绕行**：`PayloadRouting.pathClear` 依次尝试 X→Z→Y 与 Z→X→Y 两条直角路径，
+  一面墙挡住直线但可绕行的圆环候选现在会被接受；自检新增「recovery allows L-shaped detour」。
+- **P1-4 转台面板即时刷新**：新增 `PayloadRouting.routeEpoch()`（`invalidateRoutes` 递增的拓扑纪元），
+  `ControllerScreen` 的转台世界状态除每 5 tick 外，在纪元变化（传送带/控制器放置、拆除、邻居变化都会调用 `invalidateRoutes`）时立即重扫；
+  自检新增「route epoch advances」。
+- **P2-5 拆分 `AdAstraEmiPlugin`**（565→216 行）：配方页拆到 `compat/emi/EmiCategories`（`ProcessEmiRecipe`、`StructureEmiRecipe`，158 行），
+  拖拽/填充处理器与辅助方法拆到 `compat/emi/EmiHandlers`（`MachineDragDropHandler`、`HatchDragDropHandler`、`MachineFillHandler`、`HatchFillHandler`，240 行）；
+  插件入口保留分类注册、`EmiApi` 跳转与 `EmiInfoRecipe` 注册，清理 30 个未用导入。
+- **P2-6 拆分 `ControllerStructure`**（195 行）：`turntableCells`、`updateIndex`、`removeIndex`、`updateChunkForce`、`validate`、`notifyNearbyChannel`
+  从 `ControllerBlockEntity`（1058→909 行）迁出；相关字段改包内可见，BE 保留同名包内方法委托；清理 8 个未用导入。
+- **P2-7 拆分 `ControllerTooltips`**（105 行）：`renderBarTooltips`（能量条、进度条/倒计时/燃料条、燃料塔罐、状态行完整文本、未成型原因）从
+  `ControllerScreen`（544→473 行）迁出。
+- **P2-8/9 清理**：`ControllerPersistence` 改用正常 import 的 `ControllerChannels.clamp`；`ControllerScreen`/`AdAstraEmiPlugin` 清理未用导入；
+  README/tools/README 更新拆分记录、恢复绕行与拓扑纪元说明。
+- **P3-10 gametest 说明**：离线 ModDevGradle 仍未配置 `gameTestServer` 与结构模板，本轮未引入世界级自动测试；
+  已把 `ControllerStructure` 抽离并新增纯逻辑自检（现 233 项通过），真实世界连通/旧层提示/恢复落点仍靠实机验证。
+- **P3-11 长期项**：EMI 拖拽/填充按钮实测、仅中/英文、完整生存数值节奏待玩家反馈（旧存档迁移与独立手册不再列为缺口）。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 233/233）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.118s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,100,673 字节，sha256
+  `be2e0cffb3eba6c5f83d8cd391935d3d105d90bb21d88c339db789f04f9bae1a`；`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。

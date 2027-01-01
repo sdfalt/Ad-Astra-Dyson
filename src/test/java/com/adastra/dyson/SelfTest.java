@@ -441,6 +441,13 @@ public final class SelfTest {
                 p -> p.equals(outerRow), p -> p.equals(new BlockPos(12, 71, 10)))));
         check("recovery adjacent neighbour ignores path",
                 adjacent.equals(PayloadRouting.findRecoveryNode(near, p -> p.equals(adjacent), p -> true)));
+        // L-shaped detour: the X-first path is blocked at (11,70,10) but the Z-first path around it is clear.
+        check("recovery allows L-shaped detour", diagonal.equals(PayloadRouting.findRecoveryNode(near,
+                p -> p.equals(diagonal), p -> p.equals(new BlockPos(11, 70, 10)))));
+        // Topology epoch bumps on route invalidation so open turntable panels refresh immediately.
+        long beforeEpoch = PayloadRouting.routeEpoch();
+        PayloadRouting.invalidateRoutes();
+        check("route epoch advances", PayloadRouting.routeEpoch() > beforeEpoch);
     }
 
     // ---- language files ----------------------------------------------------------------------

@@ -124,6 +124,11 @@ public final class PayloadRouting {
         ROUTE_EPOCH.incrementAndGet();
     }
 
+    /** Current topology epoch: bumped whenever rails, controllers or ports change (clients use it to refresh panels). */
+    public static long routeEpoch() {
+        return ROUTE_EPOCH.get();
+    }
+
     /** Drops all cached routes of a stopping server. */
     public static void discardCache(MinecraftServer server) {
         ROUTE_CACHE.remove(server);
@@ -208,24 +213,47 @@ public final class PayloadRouting {
         return null;
     }
 
-    /** Checks the intermediate cells of an axis-aligned X -> Z -> Y path from {@code from} to {@code to}. */
+    /**
+     * Checks whether either axis-aligned path from {@code from} to {@code to} (X -> Z -> Y or
+     * Z -> X -> Y) has no blocked intermediate cell, so an L-shaped detour around a wall is accepted.
+     */
     private static boolean pathClear(BlockPos from, BlockPos to, Predicate<BlockPos> isBlocked) {
+        return pathClear(from, to, isBlocked, true) || pathClear(from, to, isBlocked, false);
+    }
+
+    /** One axis-aligned path: {@code xFirst} = X -> Z -> Y, otherwise Z -> X -> Y. */
+    private static boolean pathClear(BlockPos from, BlockPos to, Predicate<BlockPos> isBlocked, boolean xFirst) {
         int x = from.getX();
         int y = from.getY();
         int z = from.getZ();
         int tx = to.getX();
         int ty = to.getY();
         int tz = to.getZ();
-        while (x != tx) {
-            x += Integer.signum(tx - x);
-            if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
-                return false;
+        if (xFirst) {
+            while (x != tx) {
+                x += Integer.signum(tx - x);
+                if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
+                    return false;
+                }
             }
-        }
-        while (z != tz) {
-            z += Integer.signum(tz - z);
-            if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
-                return false;
+            while (z != tz) {
+                z += Integer.signum(tz - z);
+                if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
+                    return false;
+                }
+            }
+        } else {
+            while (z != tz) {
+                z += Integer.signum(tz - z);
+                if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
+                    return false;
+                }
+            }
+            while (x != tx) {
+                x += Integer.signum(tx - x);
+                if (!isIntermediateEnd(x, y, z, tx, ty, tz) && isBlocked.test(new BlockPos(x, y, z))) {
+                    return false;
+                }
             }
         }
         while (y != ty) {

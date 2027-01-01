@@ -10,10 +10,8 @@ import com.adastra.dyson.multiblock.MultiblockValidator;
 import com.adastra.dyson.network.SyncControllerStatusPayload;
 import com.adastra.dyson.recipe.ProcessTable;
 import com.adastra.dyson.registry.ModBlockEntities;
-import com.adastra.dyson.registry.ModComponents;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.registry.ModRegistry;
-import com.adastra.dyson.util.ChannelRules;
 import com.adastra.dyson.util.LaunchRules;
 import com.adastra.dyson.util.MachineUtil;
 import com.adastra.dyson.util.ModEnergyStorage;
@@ -22,22 +20,17 @@ import com.adastra.dyson.util.PayloadModules;
 import com.adastra.dyson.util.ReceiverFuelRules;
 import com.adastra.dyson.world.ControllerChannels;
 import com.adastra.dyson.world.ControllerIndex;
-import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadRouting;
 import com.adastra.dyson.world.TurntableRouting;
-import com.adastra.dyson.world.SolarStation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -65,7 +58,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -118,15 +110,15 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     private final ControllerLogic logic;
     boolean formed;
     /** True while this controller holds a forced-chunk reference for its own chunk. */
-    private boolean chunkForced;
+    boolean chunkForced;
     /** Footprint cells currently published to the {@link ControllerIndex} (null when not indexed). */
-    private long[] indexedTurntableCells;
+    long[] indexedTurntableCells;
     /** Docking ports currently published to the {@link ControllerIndex}. */
-    private List<BlockPos> indexedPorts = List.of();
-    private MultiblockValidator.Reason status = MultiblockValidator.Reason.NONE;
+    List<BlockPos> indexedPorts = List.of();
+    MultiblockValidator.Reason status = MultiblockValidator.Reason.NONE;
     int checkCooldown;
     int outputHintCooldown;
-    private Map<HatchKind, List<BlockPos>> hatches = new EnumMap<>(HatchKind.class);
+    Map<HatchKind, List<BlockPos>> hatches = new EnumMap<>(HatchKind.class);
 
     // Internal buffer: hatches charge it through receiveInternal and recipes drain it through
     // extractInternal. External access is disabled because controllers are not energy endpoints.
@@ -202,7 +194,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
     /** Launch condition mode of a launch pad (see {@link LaunchRules}). */
     int launchMode = LaunchRules.DEFAULT_MODE;
     /** True after the "no free channel" action-bar notice was sent for the current conflict. */
-    private boolean channelConflictNotified;
+    boolean channelConflictNotified;
 
     public ControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CONTROLLER.get(), pos, state);
@@ -491,108 +483,9 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return owner;
     }
 
-    /**
-     * The 49 footprint cells of a formed turntable on the belt/disc travel layer (7x7 at
-     * {@code controller Y + 1}); the 7x7x1 base itself sits one block lower, so the disc is flush
-     * with the conveyor belts instead of sticking up above them.
-     */
-    private long[] turntableCells() {
-        BlockPos center = turntableCenter();
-        int railY = center.getY() + TurntableRouting.TURNTABLE_RAIL_OFFSET;
-        long[] cells = new long[49];
-        int i = 0;
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                cells[i++] = new BlockPos(center.getX() + dx, railY, center.getZ() + dz).asLong();
-            }
-        }
-        return cells;
-    }
-
-    /** Publishes this controller's formed state to the per-server index, pruning it when unformed/removed. */
-    private void updateIndex() {
-        if (level == null || level.isClientSide) {
-            return;
-        }
-        ControllerIndex index = ControllerIndex.of(level);
-        ResourceKey<Level> dimension = level.dimension();
-        boolean active = formed && !isRemoved();
-
-        long[] cells = active && type.kind == MultiblockType.Kind.TURNTABLE ? turntableCells() : null;
-        if (!Arrays.equals(cells, indexedTurntableCells)) {
-            if (indexedTurntableCells != null) {
-                index.removeTurntableCells(dimension, indexedTurntableCells, this);
-            }
-            if (cells != null) {
-                index.putTurntableCells(dimension, cells, this);
-            }
-            indexedTurntableCells = cells;
-            PayloadRouting.invalidateRoutes();
-        }
-
-        List<BlockPos> ports = active ? portPositions() : List.of();
-        if (!ports.equals(indexedPorts)) {
-            index.setPorts(dimension, this, ports);
-            indexedPorts = ports.isEmpty() ? List.of() : List.copyOf(ports);
-            PayloadRouting.invalidateRoutes();
-        }
-
-        if (active && type.kind == MultiblockType.Kind.STATION_RECEIVER) {
-            index.putStationReceiver(dimension, this);
-        } else {
-            index.removeStationReceiver(dimension, worldPosition);
-        }
-        if (active && type.kind == MultiblockType.Kind.LAUNCH_PAD) {
-            index.putLaunchPad(dimension, this);
-        } else {
-            index.removeLaunchPad(dimension, worldPosition);
-        }
-    }
-
-    /** Removes this controller from every index (called when the block entity is removed). */
-    private void removeIndex() {
-        if (level == null) {
-            return;
-        }
-        ControllerIndex index = ControllerIndex.of(level);
-        ResourceKey<Level> dimension = level.dimension();
-        if (indexedTurntableCells != null) {
-            index.removeTurntableCells(dimension, indexedTurntableCells, this);
-            indexedTurntableCells = null;
-        }
-        if (!indexedPorts.isEmpty()) {
-            index.setPorts(dimension, this, List.of());
-            indexedPorts = List.of();
-        }
-        index.removeStationReceiver(dimension, worldPosition);
-        index.removeLaunchPad(dimension, worldPosition);
-        PayloadRouting.invalidateRoutes();
-    }
-
     /** Drops the per-server controller indexes when the server stops. */
     public static void clearIndexes(MinecraftServer server) {
         ControllerIndex.discard(server);
-    }
-
-    /**
-     * Keeps the chunk of a formed launch pad / station receiver force-loaded (entity-ticking) so
-     * the cross-dimension cargo launch keeps working while no player is nearby. Reference counted
-     * per chunk (in {@link ControllerIndex}) because several controllers can share a chunk.
-     */
-    private void updateChunkForce(ServerLevel level) {
-        boolean want = formed && (type.kind == MultiblockType.Kind.LAUNCH_PAD
-                || type.kind == MultiblockType.Kind.STATION_RECEIVER);
-        if (want == chunkForced) {
-            return;
-        }
-        ControllerIndex index = ControllerIndex.of(level);
-        if (want) {
-            chunkForced = true;
-            index.acquireForcedChunk(level, worldPosition);
-        } else {
-            chunkForced = false;
-            index.releaseForcedChunk(level, worldPosition);
-        }
     }
 
     /** Free cargo-fuel capacity of a station receiver (tank space minus fuel still queued for unloading). */
@@ -716,63 +609,21 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
         return fuelTank;
     }
 
-    // ---- structure validation -----------------------------------------------------------
+    // ---- structure validation / index (see ControllerStructure) ---------------------------
     void validate(ServerLevel level) {
-        Direction facing = getBlockState().getValue(ControllerBlock.FACING);
-        MultiblockValidator.Match match = MultiblockValidator.validate(level, worldPosition, facing, type);
-        boolean wasFormed = formed;
-        boolean changed = match.formed != formed || !match.reason.equals(status);
-        formed = match.formed;
-        status = match.reason;
-        hatches = match.hatches;
-        updateIndex();
-        updateChunkForce(level);
-        // Channel allocation: every time the structure is newly built or rebuilt (and whenever a
-        // loaded/older save has a duplicate channel), start from 0 and pick the lowest channel that
-        // is not occupied by another formed controller of the same kind.
-        if (formed && supportsChannel()) {
-            boolean conflict = ControllerChannels.findOwner(level.getServer(), type.kind, channel, this) != null;
-            int previousChannel = channel;
-            int assigned = ChannelRules.assignOnFormation(previousChannel, wasFormed, conflict, CHANNEL_MAX,
-                    value -> ControllerChannels.findOwner(level.getServer(), type.kind, value, this) != null);
-            if (assigned != previousChannel) {
-                channel = assigned;
-                changed = true;
-                channelConflictNotified = false;
-                notifyNearbyChannel(level, "message.ad_astra_dyson.channel.auto", assigned);
-            } else if (conflict && !channelConflictNotified) {
-                // Duplicate channel and every channel of this role is taken: keep the current value
-                // and tell nearby players once.
-                channelConflictNotified = true;
-                notifyNearbyChannel(level, "message.ad_astra_dyson.channel.no_free", previousChannel);
-            } else if (!conflict) {
-                channelConflictNotified = false;
-            }
-        }
-        if (changed) {
-            PayloadRouting.invalidateRoutes();
-            setChanged();
-            syncToClient();
-            if (!status.isEmpty() || formed) {
-                SyncControllerStatusPayload payload = new SyncControllerStatusPayload(worldPosition, status.toComponent());
-                for (ServerPlayer player : level.players()) {
-                    if (player.distanceToSqr(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()) <= 64.0 * 64.0) {
-                        PacketDistributor.sendToPlayer(player, payload);
-                    }
-                }
-            }
-        }
+        ControllerStructure.validate(this, level);
     }
 
-    /** Sends an action-bar notice (e.g. "channel auto-set to N") to players near this controller. */
-    private void notifyNearbyChannel(ServerLevel level, String key, int value) {
-        Component message = Component.translatable(key, value);
-        for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
-                    worldPosition.getZ() + 0.5) <= 64.0 * 64.0) {
-                player.displayClientMessage(message, true);
-            }
-        }
+    void updateIndex() {
+        ControllerStructure.updateIndex(this);
+    }
+
+    void removeIndex() {
+        ControllerStructure.removeIndex(this);
+    }
+
+    void updateChunkForce(ServerLevel level) {
+        ControllerStructure.updateChunkForce(this, level);
     }
 
     /** Pushes the turntable angle, formed flag and lift-off timer to clients for the renderers. */
