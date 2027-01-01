@@ -249,6 +249,11 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
                         GuiRenderHelper.exact(rate)), x, GuiLayout.CONTROLLER_LINE_PROGRESS_Y,
                         GuiRenderHelper.COLOR_GOOD, false);
             }
+        } else if (kind == MultiblockType.Kind.FUEL_TOWER && minecraft != null && minecraft.level != null
+                && SolarStation.isSolarStation(minecraft.level)) {
+            // The fuel tower cannot run in the solar station: too hot to produce.
+            g.drawString(font, Component.translatable("gui.ad_astra_dyson.fuel_tower.too_hot"), x,
+                    GuiLayout.CONTROLLER_LINE_PROGRESS_Y, GuiRenderHelper.COLOR_WARN, false);
         } else if (kind != MultiblockType.Kind.TURNTABLE) {
             int maxProgress = d.get(GuiLayout.C_MAX_PROGRESS);
             Component progressLine = maxProgress > 1

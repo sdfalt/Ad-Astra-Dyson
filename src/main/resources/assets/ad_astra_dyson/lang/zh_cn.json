@@ -200,7 +200,7 @@
   "jei.ad_astra_dyson.info.orbital_docking_port_module": "轨道对接口模块\n3×3 或 3×1 过渡口（27 格双向物品仓），固定布置在多方块结构背面，与重载传送带对接，用于模块实体的自动输入/输出。",
   "jei.ad_astra_dyson.info.orbital_frame_assembler_controller": "轨道框架组装机控制器\n结构：5×7×5；正面底部两侧为物品输入仓与能量输入仓，背面底部 3×3 轨道对接口输出 3×3×6 轨道框架模块实体。\n消耗 32 特殊钢框架 + 6 凛冰固化能量管道，200 tick / 25 FE/t 产出 1 个轨道框架模块；成品不进入物品槽，直接以实体从对接口输出到重载传送带（端口旁无空轨道时暂存等待）。",
   "jei.ad_astra_dyson.info.orbital_frame_module": "轨道框架模块\n3×3×6 载荷，由轨道框架组装机（5×7×5）生产。\n生产输入：32 特殊钢框架 + 6 凛冰固化能量管道，200 tick / 25 FE/t 产出 1 个；物品从正面底部物品输入仓输入，能量从正面底部能量输入仓输入。成品不产出物品，直接以 3×3×6 实体从背面底部 3×3 轨道对接口输出到重载传送带。\n发射矩阵与拆解机也直接接收传送带上的模块实体（没有物品输入仓/物品槽）；手持载荷拆解器右键可拆解并返还全部原材料（不产出模块物品）；多余的载荷可用运载火箭装载升空（每次 1 个框架或 6 个太阳帆，按个扣燃料）送往空间站，再由发射矩阵部署到太阳环（各环需要 64/128/256/512 个）。",
-  "jei.ad_astra_dyson.info.orbital_fuel_synthesis_tower_controller": "轨道燃料合成塔控制器\n结构：3×3×10；正面底部两侧为 2 个流体输入仓（分别输入液氢与液氧），正面第 2 层中部为物品输入仓，正面第 3 层中部为能量输入仓，正面第 4 层中部为流体输出仓。\n1000 mB 液氢 + 1000 mB 液氧 + 1 戴斯粉 → 2000 mB 高级火箭燃料，200 tick / 50 FE/t。\n燃料合成塔没有温度/维度限制：建在太阳空间站日冕合金甲板上（所有方块都在日冕合金块正上方）即可正常生产。",
+  "jei.ad_astra_dyson.info.orbital_fuel_synthesis_tower_controller": "轨道燃料合成塔控制器\n结构：3×3×10；正面底部两侧为 2 个流体输入仓（分别输入液氢与液氧），正面第 2 层中部为物品输入仓，正面第 3 层中部为能量输入仓，正面第 4 层中部为流体输出仓。\n1000 mB 液氢 + 1000 mB 液氧 + 1 戴斯粉 → 2000 mB 高级火箭燃料，200 tick / 50 FE/t。\n太阳空间站温度过高：把燃料合成塔建在太阳空间站维度时无法生产（界面显示「温度过高，无法生产」）；请在主世界生产高级火箭燃料，再用运载火箭作为货运燃料运到空间站接收模块的流体输出仓，供发射矩阵使用。",
   "jei.ad_astra_dyson.info.payload_dismantler": "载荷拆解器\n手持右键轨道上的载荷实体（框架/太阳帆），直接拆解并返还全部原材料：\n框架模块 → 32 特殊钢框架 + 6 凛冰固化能量管道；太阳帆模块 → 4 轻量化帆框架 + 4 太阳帆薄膜 + 1 帆能量核心。\n只返还材料、不产出模块物品，因此不能绕过运载火箭；主世界与空间站内均可使用。",
   "jei.ad_astra_dyson.info.photon_alloy_block": "光导合金块\n由 9 个光导合金锭合成；高级激光接收器的外壳方块与控制器材料。",
   "jei.ad_astra_dyson.info.photon_alloy_ingot": "光导合金锭\n由日冕晶体与特种钢锭合成，用于制作高级激光接收器的外壳与部件。",
@@ -371,5 +371,6 @@
   "gui.ad_astra_dyson.launch_pad.status.receiver_fuel_full": "接收模块燃料已满",
   "message.ad_astra_dyson.rocket.receiver_fuel_full": "空间站接收模块燃料已满，无法接收本次货运燃料",
   "message.ad_astra_dyson.rocket.launched_fuel": "已发射燃料 %s mB 到空间站接收模块（频道 %s）",
-  "message.ad_astra_dyson.rocket.launched_both": "已发射 %s ×%s 与燃料 %s mB 到空间站接收模块（频道 %s）"
+  "message.ad_astra_dyson.rocket.launched_both": "已发射 %s ×%s 与燃料 %s mB 到空间站接收模块（频道 %s）",
+  "gui.ad_astra_dyson.fuel_tower.too_hot": "温度过高，无法生产"
 }

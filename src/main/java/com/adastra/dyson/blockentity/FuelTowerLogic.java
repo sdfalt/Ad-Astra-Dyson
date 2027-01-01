@@ -4,6 +4,7 @@ import com.adastra.dyson.multiblock.HatchKind;
 import com.adastra.dyson.recipe.ProcessTable;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.util.MachineUtil;
+import com.adastra.dyson.world.SolarStation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -14,11 +15,24 @@ import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
  * Orbital fuel synthesis tower: pushes produced fuel to the fluid output hatches / neighbours,
  * pulls liquid hydrogen and liquid oxygen from the fluid input hatches and runs the
  * {@link ProcessTable#fuelTower()} recipe (hydrogen + oxygen + desh powder -> rocket fuel).
+ * It only works outside the solar station: in the solar station dimension it is too hot and the
+ * tower does not run (ship fuel there as cargo fuel with a launch vehicle instead).
  */
 final class FuelTowerLogic implements ControllerLogic {
     @Override
     public void tick(ControllerBlockEntity controller, ServerLevel level) {
         if (!controller.formed) {
+            return;
+        }
+        // The solar station is far too hot for the fuel synthesis tower: it refuses to run there
+        // (the GUI shows "too hot to produce"). Produce fuel in the overworld and ship it to the
+        // station as cargo fuel with a launch vehicle instead.
+        if (SolarStation.isSolarStation(level)) {
+            if (controller.progress != 0 || controller.maxProgress != 1) {
+                controller.progress = 0;
+                controller.maxProgress = 1;
+                controller.setChanged();
+            }
             return;
         }
         controller.pullEnergy();
