@@ -1,7 +1,8 @@
-# Ad Astra Dyson v0.21 — M1 全量实现
+# Ad Astra: Dyson（阿斯特拉：戴森）v0.21.0beta
 
-NeoForge 1.21.1（NeoForge 21.1.252）附属模组，按 v0.21 设计总表实现。
-M1 在 M0 数据骨架上补齐了全部 Java 逻辑并重生成资源；离线完整构建与真实服务端加载测试均通过。
+NeoForge 1.21.1（NeoForge 21.1.252）的 Ad Astra 附属模组，按 v0.21 设计总表实现。
+作者：sdfalt；协议：MIT（见 [LICENSE](LICENSE)）；版本：0.21.0beta（首个公开测试版）。
+离线完整构建、237 项纯逻辑自检、21 项世界级 GameTests 与真实专用服务端加载测试均通过。
 
 ## 已完成
 
@@ -279,7 +280,7 @@ M1 在 M0 数据骨架上补齐了全部 Java 逻辑并重生成资源；离线�
 - **末影粉配方可见性修复**：`ShapelessRemainderRecipe` 由 `extends CustomRecipe` 改为直接
   `implements CraftingRecipe`（`CustomRecipe.isSpecial()` 默认为 `true`，会被 JEI/EMI 当作特殊配方隐藏），
   现在末影粉（末影珍珠 + 粉碎锤 → 4 末影粉 + 返还空桶）在 JEI/EMI 与合成书中均按无序合成正常显示。
-- **产物**：`dist/ad_astra_dyson-0.21.0-m1.jar` 与同名 `.sha256`。
+- **产物**：`dist/ad_astra_dyson-0.21.0beta.jar` 与同名 `.sha256`。
 
 详细清单、验证记录与已知缺口见 [docs/M1_REPORT.md](docs/M1_REPORT.md)；
 M0 骨架记录保留在 [docs/M0_REPORT.md](docs/M0_REPORT.md)。
@@ -317,7 +318,7 @@ JDK 21 由 `JAVA_HOME` 提供（`gradle.properties` 里写死的 `org.gradle.jav
 ## 多人测试服
 
 `E://adastra_test_server` 是从 `D://NFV26 8 62\NeoF20261122` 只读复制出来的专用测试服（NeoForge 21.1.265 原样、未升级，D 盘原服未改动）：
-152 个原模组 + `mods/ad_astra_dyson-0.21.0-m1.jar`（即 `dist/ad_astra_dyson-0.21.0-m1.jar`），`online-mode=false`、端口 25565、出生点保护关闭。
+152 个原模组 + `mods/ad_astra_dyson-0.21.0beta.jar`（即 `dist/ad_astra_dyson-0.21.0beta.jar`），`online-mode=false`、端口 25565、出生点保护关闭。
 启动方式、控制台 `op` / `gamemode` 命令、双客户端要求与 13 项多人测试清单见 `E://adastra_test_server//README_TEST.md`；
 首次启动验证日志见 `E://adastra_test_server//logs//first_boot_verify.log`（`Done (20.074s)`，本模组加载正常，状态查询正常）。
 

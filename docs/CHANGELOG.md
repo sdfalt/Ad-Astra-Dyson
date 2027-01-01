@@ -706,3 +706,14 @@
 - **验证**：`./gradlew build --offline` 通过（`selfTest` 237/237）；`./gradlew runGameTestServer --offline` 21/21 通过；
   带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.051s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar`
   1,126,953 字节，sha256 `8c29b410699e69956ff5288f36607a4b13e19e5a1ec315d46d531f58aa68d590`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
+
+### 发布准备：MIT 协议、0.21.0beta 版本与项目更名（2027-01-01 17:19）
+
+- **项目名称**：英文 `Ad Astra: Dyson`，中文 `阿斯特拉：戴森`；`mods.toml` 的 `displayName` 写为 `Ad Astra: Dyson（阿斯特拉：戴森）`，`description` 中英双语，`gradle.properties` 的 `mod_name`/`mod_description` 同步；模组 ID 保持 `ad_astra_dyson` 不变。
+- **协议**：新增根目录 `LICENSE`（MIT License，Copyright (c) 2027 sdfalt），`mods.toml` 的 `license` 改为 `MIT`，`build.gradle` 的 `processResources` 把 `LICENSE` 打进 jar 的 `META-INF/LICENSE`。
+- **版本与作者**：`gradle.properties` 的 `mod_version` 与 `mods.toml` 的 `version` 改为 `0.21.0beta`，`authors`/`mod_authors` 改为 `sdfalt`；产物改名为 `dist/ad_astra_dyson-0.21.0beta.jar`，清理旧的 `m0`/`m1` 产物与测试服旧 jar。
+- **元数据**：`mods.toml` 新增可选联动依赖声明：`jade [15.0.0,)`、`jei [19.0.0,)`、`emi [1.0.0,)`（`type = "optional"`、`side = "CLIENT"`），未安装不影响加载。
+- **README**：标题改为 `Ad Astra: Dyson（阿斯特拉：戴森）v0.21.0beta`，补充作者/协议/版本与测试概况，产物路径更新为 `dist/ad_astra_dyson-0.21.0beta.jar`。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 237/237）；`./gradlew runGameTestServer --offline` 21/21 通过；
+  带 4 前置的 `./gradlew runServer --offline` 冒烟 `Done (2.351s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0beta.jar`
+  1,128,000 字节，sha256 `175a4fe648cb571a8b16253226bd8c2d5314ef58f95c6b0b4a1ed3c0a82953b2`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。

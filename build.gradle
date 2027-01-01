@@ -60,6 +60,13 @@ neoForge {
 // NeoForge classes on their compile and runtime classpath.
 neoForge.addModdingDependenciesTo(sourceSets.test)
 
+// Include the project license inside the published jar.
+processResources {
+    from('LICENSE') {
+        rename { 'META-INF/LICENSE' }
+    }
+}
+
 repositories {
     if (localMavenMirrorDir.isDirectory()) {
         maven {

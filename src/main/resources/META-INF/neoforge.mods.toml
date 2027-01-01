@@ -1,17 +1,19 @@
 modLoader = "javafml"
 loaderVersion = "[4,)"
-license = "All Rights Reserved"
+license = "MIT"
 
 [[mods]]
 modId = "ad_astra_dyson"
-version = "0.21.0"
-displayName = "Ad Astra Dyson v0.21"
-authors = "Ad Astra Dyson project"
+version = "0.21.0beta"
+displayName = "Ad Astra: Dyson（阿斯特拉：戴森）"
+authors = "sdfalt"
 description = '''
-Ad Astra Dyson v0.21 - full implementation.
-Five single-block FE machines, custom fluids, energy pipes, eleven multiblock controllers,
-seven interface hatches, payload modules, heavy-load rails, reusable rockets,
-space station dimension, four-stage solar ring and laser receivers.
+Ad Astra: Dyson（阿斯特拉：戴森）— an Ad Astra addon for 1.21.1 / NeoForge.
+Adds five single-block FE machines, seven custom fluids, energy pipes, eleven multiblock controllers,
+seven interface hatches, payload modules, heavy-load conveyors and maglev turntables, reusable cargo rockets,
+a solar station dimension, a four-stage Dyson ring and laser receivers.
+阿斯特拉：戴森 —— Ad Astra 附属模组，加入单方块机器、流体与能量管道、多方块结构、传送带与转台、
+可复用货运火箭、太阳空间站维度、四阶段戴森环与激光接收器。
 '''
 enumExtensions = "META-INF/enumextensions.json"
 
@@ -35,3 +37,24 @@ type = "required"
 versionRange = "[1.16.0,)"
 ordering = "AFTER"
 side = "BOTH"
+
+[[dependencies.ad_astra_dyson]]
+modId = "jade"
+type = "optional"
+versionRange = "[15.0.0,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.ad_astra_dyson]]
+modId = "jei"
+type = "optional"
+versionRange = "[19.0.0,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.ad_astra_dyson]]
+modId = "emi"
+type = "optional"
+versionRange = "[1.0.0,)"
+ordering = "NONE"
+side = "CLIENT"
