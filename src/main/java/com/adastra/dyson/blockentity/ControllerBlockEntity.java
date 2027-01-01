@@ -23,6 +23,7 @@ import com.adastra.dyson.util.ReceiverFuelRules;
 import com.adastra.dyson.world.ControllerIndex;
 import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadRouting;
+import com.adastra.dyson.world.TurntableRouting;
 import com.adastra.dyson.world.SolarStation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -539,7 +540,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
      */
     private long[] turntableCells() {
         BlockPos center = turntableCenter();
-        int railY = center.getY() + PayloadRouting.TURNTABLE_RAIL_OFFSET;
+        int railY = center.getY() + TurntableRouting.TURNTABLE_RAIL_OFFSET;
         long[] cells = new long[49];
         int i = 0;
         for (int dx = -3; dx <= 3; dx++) {
@@ -1133,7 +1134,7 @@ public class ControllerBlockEntity extends BlockEntity implements PayloadHolder,
                 Component.translatable("gui.ad_astra_dyson.turntable.side." + turntableOutput)), true);
         // Warn right away when the newly selected output side cannot carry payloads away: either a
         // belt whose arrows point into the disc (it is an input) or no belt at all.
-        int status = PayloadRouting.outputSideStatus(serverLevel, this);
+        int status = TurntableRouting.outputSideStatus(serverLevel, this);
         if (status == 1) {
             player.displayClientMessage(Component.translatable("message.ad_astra_dyson.turntable.output_inward",
                     Component.translatable("gui.ad_astra_dyson.turntable.side." + turntableOutput)), true);

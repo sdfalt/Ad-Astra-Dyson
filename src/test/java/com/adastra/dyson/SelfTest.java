@@ -13,8 +13,11 @@ import com.adastra.dyson.util.ReceiverFuelRules;
 import com.adastra.dyson.recipe.MachineProcess;
 import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadRouting;
+import com.adastra.dyson.world.TurntableRouting;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.inventory.ContainerData;
 
 import java.io.IOException;
@@ -58,6 +61,7 @@ public final class SelfTest {
         receiverFuelRules();
         infoPanelGeometry();
         turntableAlignment();
+        turntableGeometry();
         System.out.println();
         System.out.println("SelfTest: " + passed + " passed, " + failures.size() + " failed");
         for (String failure : failures) {
@@ -321,18 +325,71 @@ public final class SelfTest {
     // ---- turntable alignment (base sits one block below the belt layer) ---------------------
 
     private static void turntableAlignment() {
-        check("turntable rail layer is one above base", PayloadRouting.TURNTABLE_RAIL_OFFSET == 1);
-        check("turntable disc sits on base top", Math.abs(PayloadRouting.DISC_OFFSET_Y - 1.0) < 1e-9);
-        check("turntable disc is as thick as a belt", Math.abs(PayloadRouting.DISC_THICKNESS - PayloadRouting.RAIL_TOP) < 1e-9);
+        check("turntable rail layer is one above base", TurntableRouting.TURNTABLE_RAIL_OFFSET == 1);
+        check("turntable disc sits on base top", Math.abs(TurntableRouting.DISC_OFFSET_Y - 1.0) < 1e-9);
+        check("turntable disc is as thick as a belt", Math.abs(TurntableRouting.DISC_THICKNESS - PayloadRouting.RAIL_TOP) < 1e-9);
         check("turntable disc top flush with belt surface",
-                Math.abs(PayloadRouting.DISC_OFFSET_Y + PayloadRouting.DISC_THICKNESS
-                        - (PayloadRouting.TURNTABLE_RAIL_OFFSET + PayloadRouting.RAIL_TOP)) < 1e-9);
-        double restOnDisc = PayloadRouting.DISC_OFFSET_Y + PayloadRouting.DISC_THICKNESS;
-        double restOnBelt = PayloadRouting.TURNTABLE_RAIL_OFFSET + PayloadRouting.RAIL_TOP;
+                Math.abs(TurntableRouting.DISC_OFFSET_Y + TurntableRouting.DISC_THICKNESS
+                        - (TurntableRouting.TURNTABLE_RAIL_OFFSET + PayloadRouting.RAIL_TOP)) < 1e-9);
+        double restOnDisc = TurntableRouting.DISC_OFFSET_Y + TurntableRouting.DISC_THICKNESS;
+        double restOnBelt = TurntableRouting.TURNTABLE_RAIL_OFFSET + PayloadRouting.RAIL_TOP;
         check("turntable payload rests level with belt payloads", Math.abs(restOnDisc - restOnBelt) < 1e-9);
         check("turntable collision slab matches disc",
-                Math.abs(TurntableCollisionEntity.THICKNESS - PayloadRouting.DISC_THICKNESS) < 1e-9
+                Math.abs(TurntableCollisionEntity.THICKNESS - TurntableRouting.DISC_THICKNESS) < 1e-9
                         && TurntableCollisionEntity.HALF == 3.5);
+    }
+
+    // ---- turntable routing geometry (pure helpers, no world needed) -------------------------
+
+    private static void turntableGeometry() {
+        // Side directions / outer-row offsets relative to the controller facing.
+        check("side rail offset north/front", TurntableRouting.sideRailOffset(Direction.NORTH, 0).equals(new BlockPos(0, 0, -4)));
+        check("side rail offset north/right", TurntableRouting.sideRailOffset(Direction.NORTH, 1).equals(new BlockPos(4, 0, 0)));
+        check("side rail offset north/back", TurntableRouting.sideRailOffset(Direction.NORTH, 2).equals(new BlockPos(0, 0, 4)));
+        check("side rail offset north/left", TurntableRouting.sideRailOffset(Direction.NORTH, 3).equals(new BlockPos(-4, 0, 0)));
+        check("side rail offset east/front", TurntableRouting.sideRailOffset(Direction.EAST, 0).equals(new BlockPos(4, 0, 0)));
+        check("side rail offset east/right", TurntableRouting.sideRailOffset(Direction.EAST, 1).equals(new BlockPos(0, 0, 4)));
+        check("negative side wraps", TurntableRouting.sideDirection(Direction.NORTH, -1) == Direction.WEST);
+        check("outer row has 7 cells", TurntableRouting.outerRowOffsets(Direction.NORTH, 0).size() == 7);
+        check("outer row starts at centre", TurntableRouting.outerRowOffsets(Direction.NORTH, 0).get(0).equals(new BlockPos(0, 0, -4)));
+        check("outer row reaches edge", TurntableRouting.outerRowOffsets(Direction.NORTH, 0).contains(new BlockPos(3, 0, -4))
+                && TurntableRouting.outerRowOffsets(Direction.NORTH, 0).contains(new BlockPos(-3, 0, -4)));
+
+        // entrySideFor: distance 4 on any side, off-centre up to 3, wrong layer/distance rejected.
+        check("entry side front", TurntableRouting.entrySideFor(0, -4, Direction.NORTH) == 0);
+        check("entry side right", TurntableRouting.entrySideFor(4, 0, Direction.NORTH) == 1);
+        check("entry side back", TurntableRouting.entrySideFor(0, 4, Direction.NORTH) == 2);
+        check("entry side left", TurntableRouting.entrySideFor(-4, 0, Direction.NORTH) == 3);
+        check("entry side off-centre accepted", TurntableRouting.entrySideFor(3, -4, Direction.NORTH) == 0
+                && TurntableRouting.entrySideFor(-3, -4, Direction.NORTH) == 0);
+        check("entry side rejects distance 5", TurntableRouting.entrySideFor(0, -5, Direction.NORTH) == -1);
+        check("entry side rejects rim distance", TurntableRouting.entrySideFor(0, -3, Direction.NORTH) == -1);
+        check("entry side rejects tangent overflow", TurntableRouting.entrySideFor(4, 4, Direction.NORTH) == -1);
+        check("entry side follows facing", TurntableRouting.entrySideFor(4, 0, Direction.EAST) == 0
+                && TurntableRouting.entrySideFor(0, 4, Direction.EAST) == 1);
+
+        // rimSideFor: rim cells (distance 3) on the outward side only.
+        check("rim side front centre", TurntableRouting.rimSideFor(0, -3, Direction.NORTH, Direction.NORTH) == 0);
+        check("rim side front off-centre", TurntableRouting.rimSideFor(2, -3, Direction.NORTH, Direction.NORTH) == 0);
+        check("rim side rejects inner cell", TurntableRouting.rimSideFor(0, -2, Direction.NORTH, Direction.NORTH) == -1);
+        check("rim side rejects wrong outward", TurntableRouting.rimSideFor(0, -3, Direction.SOUTH, Direction.NORTH) == -1);
+        check("rim side right", TurntableRouting.rimSideFor(3, 0, Direction.EAST, Direction.NORTH) == 1);
+
+        // Output side status: outward belt = usable, only inward belts = blocked, none = empty.
+        check("output status ready", TurntableRouting.outputSideStatusFor(true, true) == 0);
+        check("output status inward only", TurntableRouting.outputSideStatusFor(true, false) == 1);
+        check("output status no belt", TurntableRouting.outputSideStatusFor(false, false) == 2);
+        check("output status outward wins", TurntableRouting.outputSideStatusFor(false, true) == 0);
+
+        // Payload rest height: a belt on the rail layer and the disc of a turntable one block
+        // below are at exactly the same height (no step between belt and disc).
+        int railY = 70;
+        double beltSurface = railY + PayloadRouting.RAIL_TOP;
+        double discSurface = (railY - TurntableRouting.TURNTABLE_RAIL_OFFSET) + TurntableRouting.turntableSurfaceOffset();
+        check("payload surface continuous belt to disc", Math.abs(beltSurface - discSurface) < 1e-9);
+        check("disc surface matches disc top",
+                Math.abs(TurntableRouting.turntableSurfaceOffset()
+                        - (TurntableRouting.DISC_OFFSET_Y + TurntableRouting.DISC_THICKNESS)) < 1e-9);
     }
 
     // ---- language files ----------------------------------------------------------------------

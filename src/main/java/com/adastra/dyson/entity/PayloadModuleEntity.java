@@ -4,12 +4,10 @@ import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import com.adastra.dyson.registry.ModComponents;
 import com.adastra.dyson.registry.ModEntities;
 import com.adastra.dyson.registry.ModRegistry;
-import com.adastra.dyson.multiblock.MultiblockType;
 import com.adastra.dyson.util.PayloadModules;
-import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadOccupancy;
 import com.adastra.dyson.world.PayloadRouting;
-import com.adastra.dyson.world.SolarStation;
+import com.adastra.dyson.world.TurntableRouting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -220,7 +218,7 @@ public class PayloadModuleEntity extends Entity {
             BlockPos beltNext = PayloadRouting.nextBeltStep(level, currentNode);
             if (beltNext == null) {
                 if ((age + getId()) % 40 == 0) {
-                    hintStuck(level);
+                    PayloadHints.hintStuck(this, level, currentNode);
                 }
                 return;
             }
@@ -233,99 +231,13 @@ public class PayloadModuleEntity extends Entity {
         startMove(level, first);
     }
 
-    /** Tells nearby players why this payload cannot advance, naming the exact cause. */
-    private void hintStuck(ServerLevel level) {
-        if (PayloadRouting.isTurntable(level, currentNode)) {
-            if (level.getBlockEntity(currentNode) instanceof ControllerBlockEntity turntable
-                    && PayloadRouting.outputSideStatus(level, turntable) == 1) {
-                hintNearby(level, "message.ad_astra_dyson.turntable.no_exit_inward");
-            } else {
-                hintNearby(level, "message.ad_astra_dyson.turntable.no_exit");
-            }
-            return;
-        }
-        int gap = PayloadRouting.gapCellsToTurntable(level, currentNode);
-        if (gap > 0) {
-            hintNearby(level, "message.ad_astra_dyson.turntable.belt_gap", gap);
-            return;
-        }
-        ControllerBlockEntity ahead = PayloadRouting.turntableAhead(level, currentNode);
-        if (ahead != null && !PayloadRouting.isEntryRail(ahead, currentNode)) {
-            hintNearby(level, "message.ad_astra_dyson.turntable.wrong_side");
-            return;
-        }
-        if (ahead != null && PayloadRouting.isNodeOccupied(level, ahead.getBlockPos())) {
-            hintNearby(level, "message.ad_astra_dyson.turntable.occupied");
-            return;
-        }
-        ControllerBlockEntity beside = PayloadRouting.turntableBeside(level, currentNode);
-        if (beside != null && !PayloadRouting.railPointsInto(level, currentNode, beside)) {
-            hintNearby(level, "message.ad_astra_dyson.turntable.belt_away");
-            return;
-        }
-        ControllerBlockEntity sideAny = PayloadRouting.turntableBesideAny(level, currentNode);
-        if (sideAny != null) {
-            if (PayloadRouting.railPointsInto(level, currentNode, sideAny)) {
-                hintNearby(level, "message.ad_astra_dyson.turntable.wrong_side");
-            } else {
-                hintNearby(level, "message.ad_astra_dyson.turntable.belt_away");
-            }
-            return;
-        }
-        ControllerBlockEntity otherLayer = PayloadRouting.turntableAtDifferentY(level, currentNode);
-        if (otherLayer != null) {
-            hintNearby(level, "message.ad_astra_dyson.turntable.y_mismatch",
-                    PayloadRouting.turntableRailY(otherLayer));
-            return;
-        }
-        ControllerBlockEntity consumer = PayloadRouting.adjacentConsumer(level, currentNode);
-        if (consumer != null && consumer.isFormed() && consumer.type().kind == MultiblockType.Kind.LAUNCH_MATRIX) {
-            if (!SolarStation.isSolarStation(level)) {
-                hintNearby(level, "message.ad_astra_dyson.launch.wrong_dimension");
-                return;
-            }
-            if (!DysonRingData.get(level).canAcceptPayload(moduleStack())) {
-                hintNearby(level, "message.ad_astra_dyson.launch.rejected");
-                return;
-            }
-            if (consumer.energy().getEnergyStored() < ControllerBlockEntity.launchEnergyCost()) {
-                hintNearby(level, "message.ad_astra_dyson.launch.no_energy", ControllerBlockEntity.launchEnergyCost());
-                return;
-            }
-            if (!consumer.hasLaunchFuel()) {
-                int have = consumer.fuelTank() == null ? 0 : consumer.fuelTank().getFluidAmount();
-                hintNearby(level, "message.ad_astra_dyson.launch.no_fuel", consumer.launchFuelCost(), have);
-                return;
-            }
-        }
-        if (consumer != null && consumer.isFormed() && consumer.type().kind == MultiblockType.Kind.LAUNCH_PAD) {
-            if (consumer.launchPadRocket().isEmpty()) {
-                hintNearby(level, "message.ad_astra_dyson.launch_pad.no_rocket");
-                return;
-            }
-            hintNearby(level, "message.ad_astra_dyson.rocket.cargo_full");
-            return;
-        }
-        hintNearby(level, "message.ad_astra_dyson.turntable.belt_end",
-                currentNode.getX() + ", " + currentNode.getY() + ", " + currentNode.getZ());
-    }
-
-    private void hintNearby(ServerLevel level, String key, Object... args) {
-        Component hint = Component.translatable(key, args);
-        for (ServerPlayer player : level.players()) {
-            if (player.distanceToSqr(getX(), getY(), getZ()) <= 32.0 * 32.0) {
-                player.displayClientMessage(hint, true);
-            }
-        }
-    }
-
     /** A centred belt entering from any side becomes the turntable's recorded input side. */
     private void adoptEntrySide(ServerLevel level, BlockPos next) {
         if (!PayloadRouting.isTurntable(level, next)) {
             return;
         }
         if (level.getBlockEntity(next) instanceof ControllerBlockEntity turntable) {
-            int side = PayloadRouting.entrySide(turntable, currentNode);
+            int side = TurntableRouting.entrySide(turntable, currentNode);
             if (side >= 0) {
                 turntable.setTurntableInputSide(side);
             }
@@ -375,7 +287,7 @@ public class PayloadModuleEntity extends Entity {
             Vec3 pos = PayloadRouting.nodeSurface(level, currentNode);
             setPos(pos.x, pos.y, pos.z);
             if (PayloadRouting.isTurntable(level, currentNode)) {
-                float targetYaw = PayloadRouting.turntableYaw(level, currentNode);
+                float targetYaw = TurntableRouting.turntableYaw(level, currentNode);
                 if (turnTotalTicks > 0 && turnTicks < turnTotalTicks) {
                     float t = Math.max(0.0F, Math.min(1.0F, turnTicks / (float) turnTotalTicks));
                     setYRot(lerpYaw(turnFromYaw, targetYaw, t));
@@ -535,7 +447,7 @@ public class PayloadModuleEntity extends Entity {
                 Vec3 pos = PayloadRouting.nodeSurface(level, currentNode);
                 setPos(pos.x, pos.y, pos.z);
                 setYRot(PayloadRouting.isTurntable(level, currentNode)
-                        ? PayloadRouting.turntableYaw(level, currentNode) : 0.0F);
+                        ? TurntableRouting.turntableYaw(level, currentNode) : 0.0F);
             }
         }
     }

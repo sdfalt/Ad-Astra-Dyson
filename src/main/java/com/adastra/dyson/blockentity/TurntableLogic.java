@@ -2,6 +2,7 @@ package com.adastra.dyson.blockentity;
 
 import com.adastra.dyson.entity.TurntableCollisionEntity;
 import com.adastra.dyson.world.PayloadRouting;
+import com.adastra.dyson.world.TurntableRouting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
@@ -35,7 +36,7 @@ final class TurntableLogic implements ControllerLogic {
     private static void ensureCollisionEntity(ControllerBlockEntity controller, ServerLevel level) {
         BlockPos center = controller.turntableCenter();
         double x = center.getX() + 0.5;
-        double y = center.getY() + PayloadRouting.DISC_OFFSET_Y;
+        double y = center.getY() + TurntableRouting.DISC_OFFSET_Y;
         double z = center.getZ() + 0.5;
         double reach = TurntableCollisionEntity.HALF + 0.2;
         AABB area = new AABB(x - reach, y - 0.2, z - reach, x + reach, y + TurntableCollisionEntity.THICKNESS + 0.2,

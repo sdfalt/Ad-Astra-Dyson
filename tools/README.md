@@ -43,18 +43,22 @@
   `entity/RocketCollisionEntity` + `client/RocketCollisionRenderer`（发射台停放火箭的碰撞实体与空渲染器，需在 `ModEntities`/`ClientRenderers` 注册）、
   `entity/TurntableCollisionEntity` + `client/TurntableCollisionRenderer`（转台 7×7×0.25 圆盘碰撞板与空渲染器，同样注册在 `ModEntities`/`ClientRenderers`，
   由 `TurntableLogic` 每 5 tick 维护，实体名语言键 `entity.ad_astra_dyson.turntable_collision`）、
+  `world/TurntableRouting`（转台几何/连通/旧层检测，从 `PayloadRouting` 拆出）、`entity/PayloadHints`（载荷卡住原因提示，从 `PayloadModuleEntity` 拆出）、
   `client/ControllerInfoPanel`（控制器界面旁的信息框，宽 128 px、内边距/行高/换行宽度与摆放位置 `infoPanelX/Y` 定义在 `GuiLayout.INFO_PANEL_*`，
   窗口过窄时先放右侧、再放左侧、最后夹回屏幕内）、`client/ControllerInfoContent`（侧边信息框文字、载荷槽 tooltip、状态行完整提示）、
   `blockentity/ControllerGuiData`（控制器 `containerData()` 与按 kind 的 aux 数值）、
   `compat/jei/JeiCategories` + `compat/jei/JeiTransferHandlers`（JEI 配方分类与 + 按钮传输处理器，从 `AdAstraJeiPlugin` 拆出）。
-- **转台几何常量（改高度/碰撞时必须一起改）**：`PayloadRouting.RAIL_TOP = 0.25`（带面）、`TURNTABLE_RAIL_OFFSET = 1`
-  （7×7×1 底座与控制器放在传送带下一格，圆盘/轨道层 = 控制器 Y+1，`turntableRailY(turntable)`）、`DISC_OFFSET_Y = 1.0`、
-  `DISC_THICKNESS = 0.25`（圆盘底面贴在底座顶面、顶面 = `1.0 + 0.25 = 1.25` = 轨道层带面 `1 + 0.25`）；
+- **转台几何常量（改高度/碰撞时必须一起改）**：`world/TurntableRouting`（P3 从 `PayloadRouting` 拆出）集中定义
+  `TURNTABLE_RAIL_OFFSET = 1`（7×7×1 底座与控制器放在传送带下一格，圆盘/轨道层 = 控制器 Y+1，`turntableRailY(turntable)`）、
+  `DISC_OFFSET_Y = 1.0`、`DISC_THICKNESS = 0.25`（圆盘底面贴在底座顶面、顶面 = `1.0 + 0.25 = 1.25` = 轨道层带面 `1 + RAIL_TOP`，
+  `turntableSurfaceOffset()` = `TURNTABLE_RAIL_OFFSET + PayloadRouting.RAIL_TOP`），以及 `OUTER_ROW_DISTANCE = 4`、`RIM_DISTANCE = 3`；
   `ControllerRenderer.DISC_Y` 直接取 `DISC_OFFSET_Y`；`TurntableCollisionEntity` 使用 `HALF = 3.5` 与同一厚度；
-  `ControllerBlockEntity.turntableCells()` 的 7×7 占位索引与 `PayloadRouting` 的 `sideRailPos/entrySide/rimSide/railPointsInto/
-  turntableBeside(Any)/outputSideStatus/turntableAhead/nextBeltStep/neighbours` 全部按 `turntableRailY` 计算。
-  旧摆放（底座与传送带同层）由 `PayloadRouting.legacyBeltsOnControllerLayer` 检测，并在转台侧边信息框显示红色警告；
-  转台节点仍是控制器方块本身（底座层），`nodeSurface` 映射到圆盘表面（轨道层 `+ RAIL_TOP`）。
+  `ControllerBlockEntity.turntableCells()` 的 7×7 占位索引与 `TurntableRouting` 的 `sideRailPos/entrySide/rimSide/railPointsInto/
+  turntableBeside(Any)/outputSideStatus/turntableAhead/turntableYaw`、`PayloadRouting` 的 `nextBeltStep/neighbours` 全部按 `turntableRailY` 计算。
+  旧摆放（底座与传送带同层）由 `TurntableRouting.legacyBeltsOnControllerLayer` 检测，并在转台侧边信息框显示红色警告；
+  转台节点仍是控制器方块本身（底座层），`PayloadRouting.nodeSurface` 映射到圆盘表面（轨道层 `+ RAIL_TOP`）。
+  纯几何函数（无世界依赖，`SelfTest` 覆盖）：`sideDirection(facing, side)`、`sideRailOffset`、`outerRowOffsets`、`entrySideFor`、`rimSideFor`、
+  `outputSideStatusFor`、`turntableSurfaceOffset`；改判定规则时同步更新自检。
 - **控制器侧边信息框**：`ControllerScreen.infoPanelArea()` 现在对发射台、空间站接收模块**和磁悬浮转台**都返回区域（转台行由
   `ControllerInfoContent.turntableInfoLines` 生成：输入/输出侧、输出侧传送带状态、旧层警告、转向耗能与能量是否足够），
   JEI 排除区域因此对转台界面同样生效。

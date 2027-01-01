@@ -3,6 +3,7 @@ package com.adastra.dyson.blockentity;
 import com.adastra.dyson.registry.ModBlockEntities;
 import com.adastra.dyson.util.PayloadHolder;
 import com.adastra.dyson.world.PayloadRouting;
+import com.adastra.dyson.world.TurntableRouting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -50,8 +51,8 @@ public class HeavyRailBlockEntity extends BlockEntity {
             if (PayloadRouting.spawnOnNode(serverLevel, worldPosition, held.copyWithCount(1)) != null) {
                 held.shrink(1);
                 player.displayClientMessage(Component.translatable("message.ad_astra_dyson.rail.loaded"), true);
-                ControllerBlockEntity beside = PayloadRouting.turntableBeside(serverLevel, worldPosition);
-                if (beside != null && !PayloadRouting.railPointsInto(serverLevel, worldPosition, beside)) {
+                ControllerBlockEntity beside = TurntableRouting.turntableBeside(serverLevel, worldPosition);
+                if (beside != null && !TurntableRouting.railPointsInto(serverLevel, worldPosition, beside)) {
                     player.displayClientMessage(
                             Component.translatable("message.ad_astra_dyson.turntable.belt_away"), true);
                 }

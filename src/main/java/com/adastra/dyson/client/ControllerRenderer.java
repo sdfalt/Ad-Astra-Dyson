@@ -5,6 +5,7 @@ import com.adastra.dyson.block.ControllerBlock;
 import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import com.adastra.dyson.multiblock.MultiblockType;
 import com.adastra.dyson.world.PayloadRouting;
+import com.adastra.dyson.world.TurntableRouting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -42,7 +43,7 @@ public class ControllerRenderer implements BlockEntityRenderer<ControllerBlockEn
      * block below the belts, so the disc top ({@code DISC_Y + DISC_THICKNESS} = 1.25) is flush with
      * the belt surface on the layer above.
      */
-    private static final float DISC_Y = (float) PayloadRouting.DISC_OFFSET_Y;
+    private static final float DISC_Y = (float) TurntableRouting.DISC_OFFSET_Y;
     private static final float DISC_THICKNESS = 0.15F;
     private static final float HALF = 3.5F;
     /** Peak angular speed of the turntable disc in degrees per second. */

@@ -4,6 +4,7 @@ import com.adastra.dyson.blockentity.ControllerBlockEntity;
 import com.adastra.dyson.multiblock.MultiblockType;
 import com.adastra.dyson.registry.ModEntities;
 import com.adastra.dyson.world.PayloadRouting;
+import com.adastra.dyson.world.TurntableRouting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -30,7 +31,7 @@ public class TurntableCollisionEntity extends Entity {
     /** Half width of the disc (7x7 blocks). */
     public static final double HALF = 3.5;
     /** Thickness of the disc collision slab, matching {@link PayloadRouting#DISC_THICKNESS}. */
-    public static final double THICKNESS = PayloadRouting.DISC_THICKNESS;
+    public static final double THICKNESS = TurntableRouting.DISC_THICKNESS;
     /** Ticks the controller block entity may be missing while its chunk loads before self-removal. */
     private static final int MISSING_GRACE_TICKS = 20;
 
@@ -48,7 +49,7 @@ public class TurntableCollisionEntity extends Entity {
     public TurntableCollisionEntity(Level level, BlockPos controllerPos, BlockPos center) {
         this(ModEntities.TURNTABLE_COLLISION.get(), level);
         this.controllerPos = controllerPos.immutable();
-        setPos(center.getX() + 0.5, center.getY() + PayloadRouting.DISC_OFFSET_Y, center.getZ() + 0.5);
+        setPos(center.getX() + 0.5, center.getY() + TurntableRouting.DISC_OFFSET_Y, center.getZ() + 0.5);
     }
 
     /** Turntable controller block position this box belongs to, or null before the first save. */
@@ -122,7 +123,7 @@ public class TurntableCollisionEntity extends Entity {
         }
         BlockPos center = controller.turntableCenter();
         double tx = center.getX() + 0.5;
-        double ty = center.getY() + PayloadRouting.DISC_OFFSET_Y;
+        double ty = center.getY() + TurntableRouting.DISC_OFFSET_Y;
         double tz = center.getZ() + 0.5;
         if (getX() != tx || getY() != ty || getZ() != tz) {
             setPos(tx, ty, tz);

@@ -513,3 +513,27 @@
   `Done (2.058s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,080,221 字节，sha256
   `fc2574ef7aa887e4e5baeafc71509355786320ebf0b7edac4d797d3945c83c1d`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。
   转台侧边信息框、圆盘碰撞手感与缩短后的提示待玩家客户端确认。
+
+### P3：转台路由拆分、纯几何自检与载荷提示拆分（2027-01-01 13:46）
+
+- **拆分 `world/TurntableRouting`**：把转台几何/连通/提示规则从 `PayloadRouting`（752→424 行）整体迁出到 `TurntableRouting`（427 行）：
+  `TURNTABLE_RAIL_OFFSET`/`DISC_OFFSET_Y`/`DISC_THICKNESS`/`turntableRailY`/`turntableSurfaceOffset`、`sideDirection`/`sideRailPos`/`entryRailPositions`/
+  `exitRailPositions`/`entrySide`/`rimSide`/`railPointsInto`/`turntableBeside(Any)`/`gapCellsToTurntable`/`turntableAtDifferentY`/
+  `outputSideStatus`/`legacyBeltsOnControllerLayer`/`turntableAhead`/`turntableYaw`；`PayloadRouting` 只保留节点判定、节点表面、路由缓存、BFS、载荷生成与
+  `nextBeltStep/neighbours`，调用方（`PayloadModuleEntity`、`ControllerScreen`、`ControllerRenderer`、`TurntableLogic`、`TurntableCollisionEntity`、
+  `ControllerBlockEntity`、`HeavyRailBlockEntity`、`SelfTest`）同步改引用。
+- **纯几何函数（可无世界测试）**：`sideDirection(facing, side)`、`sideRailOffset(facing, side)`、`outerRowOffsets(facing, side)`、
+  `entrySideFor(relX, relZ, facing)`、`rimSideFor(relX, relZ, outward, facing)`、`outputSideStatusFor(anyBelt, anyOutward)`、
+  `turntableSurfaceOffset()`；世界方法改为校验高度后委托这些纯函数，行为不变。
+- **`SelfTest` 扩展到 213 项**：新增 `turntableGeometry`（30 项）覆盖各朝向的侧边轨道偏移（北/东朝向四侧）、外圈 7 格与边缘格、负数侧别回绕、
+  `entrySideFor` 进料侧识别/偏心 ±3 容忍/距离 5 与边缘距离 3 与切向越界拒绝/随控制器朝向变化、`rimSideFor` 边缘格与 outward 校验、
+  `outputSideStatusFor` 就绪/仅朝内/无传送带/朝外优先、以及「轨道层传送带带面 = 下一层控制器圆盘表面」的载荷高度连续性（`railY + RAIL_TOP == (railY-1) + turntableSurfaceOffset()`）。
+- **拆分 `entity/PayloadHints`**：把载荷卡住原因提示（`hintStuck`/`hintNearby`，约 100 行）从 `PayloadModuleEntity`（542→454 行）拆出，
+  实体只保留移动、转向、交互与存档；顺带清理实体未使用的导入。
+- **长期缺口复核（P3-13）**：EMI 未在带 EMI 的客户端实测、仅中/英文、完整生存数值节奏待反馈、更早旧存档批量迁移未逐一测试、
+  无独立游戏内手册（规则靠 JEI 信息页/侧边信息框/Jade/README）——这些仍记录在 README「已知缺口」，本轮未改变；gametest 仍缺。
+- **文档**：`tools/README.md` 更新转台常量归属 `TurntableRouting`、纯几何函数清单与 `PayloadHints`；README 转台章节引用与已知缺口（自检 183→213、
+  重构记录补 `TurntableRouting`/`PayloadHints`、说明真实世界连通/旧层提示仍无自动化测试）。
+- **验证**：`./gradlew build --offline` 通过（`selfTest` 213/213）；带 4 前置的 `./gradlew runServer --offline` 冒烟
+  `Done (2.749s)!`、0 ERROR；新产物 `dist/ad_astra_dyson-0.21.0-m1.jar` 1,083,861 字节，sha256
+  `adb6784a5ff9419d0bc3eb0339a12b0ffde0ad8ed79b8f87ebb38fd26dda40a8`，`.sha256` 与测试服 `mods/` 已同步，README 规模行已刷新。

@@ -14,6 +14,7 @@ import com.adastra.dyson.network.SetChannelPayload;
 import com.adastra.dyson.registry.ModFluids;
 import com.adastra.dyson.world.DysonRingData;
 import com.adastra.dyson.world.PayloadRouting;
+import com.adastra.dyson.world.TurntableRouting;
 import com.adastra.dyson.world.SolarStation;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -375,8 +376,8 @@ public class ControllerScreen extends AbstractContainerScreen<ControllerMenu> {
             if (minecraft != null && minecraft.level != null
                     && minecraft.level.getBlockEntity(menu.pos()) instanceof ControllerBlockEntity be
                     && be.type().kind == MultiblockType.Kind.TURNTABLE) {
-                outputStatus = PayloadRouting.outputSideStatus(minecraft.level, be);
-                legacyBelts = PayloadRouting.legacyBeltsOnControllerLayer(minecraft.level, be);
+                outputStatus = TurntableRouting.outputSideStatus(minecraft.level, be);
+                legacyBelts = TurntableRouting.legacyBeltsOnControllerLayer(minecraft.level, be);
             }
             int rotateCost = ControllerBlockEntity.rotateCost(1);
             boolean hasEnergy = d.get(GuiLayout.C_ENERGY) >= rotateCost;
